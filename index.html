@@ -3761,6 +3761,32 @@ body.ent-cash .app .cf-cli-fila .cf-tag{font-variant-numeric:tabular-nums}
 body.ent-cash .app .aviso,body.ent-cash .app .cf-aviso{margin:var(--space-3) 0 0;padding:var(--space-2) var(--space-3);background:var(--color-surface-subtle);border:1px solid var(--color-border);border-radius:var(--radius-md);font-size:13px;color:var(--color-text-secondary-strong)}
 body.ent-cash .app .aviso b,body.ent-cash .app .cf-aviso b{color:var(--color-text-primary)}
 }
+
+/* Documentos en Drive (bloque del panel de una carga; ver bloqueDocsDrive). El estado se lee por la palabra, no solo
+   por el color: «está», «solo borrador», «falta». */
+.lec .lec-sub{margin:12px 0 6px;font-size:12px;font-weight:600;color:var(--color-text-secondary)}
+.lec .lec-sub b{color:var(--color-danger)}
+.lec .lec-l{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-border)}
+.lec .lec-l li{display:flex;align-items:center;gap:8px;min-height:32px;padding:6px 0;border-bottom:1px solid var(--color-border);font-size:13px}
+.lec .lec-pt{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--color-border-strong)}
+.lec .lec-ok .lec-pt{background:var(--color-success)}
+.lec .lec-borrador .lec-pt{background:var(--color-warning)}
+.lec .lec-falta .lec-pt{background:var(--color-danger)}
+.lec .lec-nom{flex:1 1 auto;min-width:0}
+.lec .lec-est{flex:0 0 auto;font-size:12px;color:var(--color-text-secondary)}
+.lec .lec-falta .lec-est{color:var(--color-danger);font-weight:600}
+.lec .lec-borrador .lec-est{color:var(--color-warning);font-weight:600}
+.lec .lec-docs li{display:block}
+.lec .lec-d1{display:flex;gap:8px;align-items:baseline}
+.lec .lec-d2{font-size:12px;color:var(--color-text-secondary);word-break:break-word;margin-top:2px}
+.lec .lec-fix{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12px;color:var(--color-text-secondary)}
+.lec .lec-fix select{max-width:220px;font-size:12px}
+.lec .lec-carp{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 6px;font-size:13px}
+.lec .lec-carp .ico{flex:0 0 auto}
+.lec .lec-mano{font-size:11px;padding:1px 6px;border-radius:999px;background:var(--color-surface-2);color:var(--color-text-secondary)}
+.lec .lec-link{background:none;border:0;padding:0 4px;min-height:0;color:var(--color-primary);text-decoration:underline;cursor:pointer;font-size:12px}
+.lec .lec-nota{display:flex;gap:6px;align-items:flex-start;font-size:13px;margin:0}
+.lec .lec-pie{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -7583,6 +7609,371 @@ function textoDocsAnotados(r) {
   return r.n ? ' Se anotaron sus ' + r.n + ' documentos requeridos en «' + HOJA_DOCS_CTR + '».' : '';
 }
 
+/* ===========================================================================
+   Documentos en Drive (lo que anota el lector de carpetas de n8n).
+   El lector (workflow aparte, solo lectura en Drive) recorre «01 Exportadores», ata cada carpeta de operación a su
+   carga de «Embarques maritimos» y anota cada archivo en pestañas OCULTAS de esta misma planilla:
+     LECTOR_DOCUMENTOS  un archivo por fila (la columna O «Corrección» la escribe la app: otro tipo o «descartado»)
+     LECTOR_CARPETAS    cómo quedó cada carpeta en la última vuelta (atada a qué filas, o «para revisar» con motivo)
+     LECTOR_ATADOS      las carpetas que se atan a mano desde acá (la última fila de cada carpeta manda;
+                        «DESATADA» en la columna Contrato la suelta)
+     LECTOR_ESTADO      cómo salió la última vuelta; J2 = pedido de lectura que deja la app, K2 = pedido tomado,
+                        I2 = pedido terminado. El lector mira J2 cada 2 minutos.
+   La app solo LEE esas pestañas, salvo la corrección de un documento, los atados y el pedido de lectura.
+   «Qué falta» = la lista que pide el contrato (DOCS_CONTRATO, último juego anotado) menos lo encontrado.
+   =========================================================================== */
+var HOJA_LEC_DOCS = 'LECTOR_DOCUMENTOS', HOJA_LEC_CARP = 'LECTOR_CARPETAS', HOJA_LEC_EST = 'LECTOR_ESTADO', HOJA_LEC_ATA = 'LECTOR_ATADOS';
+var HOJA_LEC_CARGAS = 'Embarques maritimos';            // por ahora el lector mira solo esta pestaña (decisión del 03/12/2026)
+var NOMBRE_DOC = {
+  contrato: 'Contrato', proforma: 'Proforma', factura_comercial: 'Factura comercial', nota_debito: 'Nota de débito',
+  nota_credito: 'Nota de crédito', bl: 'BL', packing_list: 'Packing list', certificado_origen: 'Certificado de origen',
+  fitosanitario: 'Fitosanitario', fumigacion: 'Fumigación', certificado_peso: 'Certificado de peso', aflatoxinas: 'Aflatoxinas',
+  certificado_calidad: 'Calidad / análisis', limpieza_contenedor: 'Limpieza de contenedor', no_gmo: 'No GMO',
+  ausencia_pesticidas: 'Ausencia de pesticidas', gas_free: 'Gas free', certificado_sanitario: 'Certificado sanitario',
+  alergenos: 'Alérgenos', no_irradiado: 'No irradiado', certificado_produccion: 'Certificado de producción',
+  certificado_seguro: 'Seguro', aviso_carga: 'Aviso de carga', informe_inspeccion: 'Informe de inspección', crt: 'CRT',
+  declaracion: 'Declaración', etiqueta: 'Etiqueta', reclamo: 'Reclamo', foto: 'Foto', juego_documentos: 'Juego de documentos',
+  factura_comision: 'Factura de comisión', otro: 'Otro'
+};
+// Lo que se puede elegir al corregir (sin «factura de comisión»: la maneja la contadora por otro lado).
+var TIPOS_CORREGIR = ['contrato', 'proforma', 'factura_comercial', 'nota_debito', 'nota_credito', 'bl', 'packing_list', 'certificado_origen',
+  'fitosanitario', 'fumigacion', 'certificado_peso', 'aflatoxinas', 'certificado_calidad', 'limpieza_contenedor', 'no_gmo',
+  'ausencia_pesticidas', 'gas_free', 'certificado_sanitario', 'alergenos', 'no_irradiado', 'certificado_produccion',
+  'certificado_seguro', 'aviso_carga', 'informe_inspeccion', 'crt', 'declaracion', 'etiqueta', 'reclamo', 'foto', 'juego_documentos', 'otro'];
+function nombreDoc(t) { return NOMBRE_DOC[t] || (t ? String(t).replace(/_/g, ' ') : 'Sin tipo'); }
+// «LT091-2026 - G1», «lt 091 - 2026» -> «LT091-2026». Lo que no tiene forma de contrato se compara tal cual.
+function contratoLec(s) {
+  var m = /\bLT\s?-?(\d{3})\s?-\s?(\d{4})\b/i.exec(String(s || ''));
+  return m ? 'LT' + m[1] + '-' + m[2] : clave(s);
+}
+function loteLec(s) { return String(s == null ? '' : s).trim().replace(/\.0$/, '').toUpperCase().replace(/^LOTE\s*/, '').replace(/[^A-Z0-9]/g, ''); }
+
+async function cargarLector() {
+  var L = { cargado: true, instalado: false, docs: [], carpetas: [], req: {}, estado: null, atados: {}, error: null };
+  try {
+    var meta = await api(BASE + S.cfg.sheetId + '?fields=' + encodeURIComponent('sheets(properties(title))'));
+    var hay = {};
+    (meta.sheets || []).forEach(function (h) { hay[clave(h.properties.title)] = h.properties.title; });
+    var leer = function (t, r) {
+      if (!hay[clave(t)]) return Promise.resolve(null);
+      return api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + hay[clave(t)] + "'!" + r))
+        .then(function (x) { return x.values || []; });
+    };
+    var res = await Promise.all([leer(HOJA_LEC_DOCS, 'A2:O'), leer(HOJA_LEC_CARP, 'A2:J'), leer(HOJA_LEC_EST, 'A2:K2'),
+                                 leer(HOJA_DOCS_CTR, 'A2:F'), leer(HOJA_LEC_ATA, 'A2:F')]);
+    L.instalado = !!res[0];
+    (res[0] || []).forEach(function (f, i) {
+      if (!f[0]) return;
+      var corr = String(f[14] || '').trim();
+      L.docs.push({ fila: i + 2, id: String(f[0]), tipoLector: String(f[5] || '').trim() || 'otro', correccion: corr,
+        tipo: corr || String(f[5] || '').trim() || 'otro', estado: String(f[6] || '').trim(), numero: String(f[7] || '').trim(),
+        archivo: String(f[8] || ''), carpeta: String(f[9] || ''), via: String(f[10] || ''), detalle: String(f[11] || ''),
+        link: String(f[12] || '') });
+    });
+    (res[1] || []).forEach(function (f) {
+      if (!f[0] || /^\(/.test(String(f[0]))) return;
+      L.carpetas.push({ id: String(f[0]), ruta: String(f[1] || ''), atada: clave(f[2]) === 'atada', contrato: String(f[3] || ''),
+        lotes: String(f[4] || ''), filas: String(f[5] || '').split(/\s*,\s*/).filter(Boolean), motivo: String(f[6] || ''),
+        candidatas: String(f[7] || '').split(/\s*,\s*/).filter(Boolean), link: String(f[9] || '') });
+    });
+    var e = (res[2] || [])[0] || [];
+    L.estado = { ultima: String(e[0] || ''), resultado: String(e[1] || ''), avisos: String(e[7] || ''),
+                 terminado: String(e[8] || ''), pedido: String(e[9] || ''), tomado: String(e[10] || '') };
+    // Documentos que pide cada contrato: vale el ÚLTIMO juego anotado (columna «Anotado el», ordenable como texto).
+    var ult = {};
+    (res[3] || []).forEach(function (f) {
+      var c = contratoLec(f[0]), cu = String(f[1] || '');
+      if (!c) return;
+      if (!ult[c] || cu > ult[c]) { ult[c] = cu; L.req[c] = []; }
+      if (cu === ult[c]) L.req[c].push({ tipo: String(f[2] || 'otro').trim() || 'otro', texto: String(f[3] || '') });
+    });
+    (res[4] || []).forEach(function (f) {
+      if (!f[0]) return;
+      if (clave(f[2]) === 'desatada') delete L.atados[String(f[0])];
+      else L.atados[String(f[0])] = { contrato: String(f[2] || ''), ref: String(f[3] || ''), por: String(f[4] || ''), el: String(f[5] || '') };
+    });
+  } catch (err) {
+    L.error = err.message || String(err);
+  }
+  S.lector = L;
+  return L;
+}
+
+// Las carpetas atadas a esta carga en la última vuelta del lector (por número de fila, que el lector renueva en cada
+// vuelta, y además el mismo contrato: si alguien insertó filas en el medio, no se muestra la carpeta de otra carga).
+function carpetasDeCarga(emb) {
+  var L = S.lector;
+  if (!L || !emb || clave(emb._tab) !== clave(HOJA_LEC_CARGAS)) return [];
+  return L.carpetas.filter(function (c) {
+    return c.atada && c.filas.indexOf(String(emb._fila)) >= 0 && contratoLec(c.contrato) === contratoLec(emb.contract);
+  });
+}
+function docsDeCarpetas(cs) {
+  var L = S.lector;
+  if (!L || !cs.length) return [];
+  return L.docs.filter(function (d) {
+    return cs.some(function (c) { return d.carpeta === c.ruta || d.carpeta.indexOf(c.ruta + ' \\ ') === 0; });
+  });
+}
+// Lista de lo que pide el contrato con su estado: ok (firmado o sin marca) / borrador (solo hay borradores) / falta.
+// «otro» no se puede cruzar: queda para mirar a mano. La factura de comisión no se busca.
+function queFalta(emb, docs) {
+  var L = S.lector, req = L && L.req[contratoLec(emb.contract)];
+  if (!req) return null;
+  var vistos = {}, out = [];
+  req.forEach(function (r) {
+    if (r.tipo === 'factura_comision') return;
+    var k = r.tipo === 'otro' ? 'otro:' + clave(r.texto) : r.tipo;
+    if (vistos[k]) { vistos[k].textos.push(r.texto); return; }
+    var hay = r.tipo === 'otro' ? [] : docs.filter(function (d) { return d.tipo === r.tipo; });
+    var item = { tipo: r.tipo, textos: [r.texto], docs: hay,
+      estado: r.tipo === 'otro' ? 'mirar' : !hay.length ? 'falta' : hay.some(function (d) { return d.estado !== 'borrador'; }) ? 'ok' : 'borrador' };
+    vistos[k] = item; out.push(item);
+  });
+  return out;
+}
+function refDeCarga(emb) {
+  var lotes = String(emb.lots || '').split(/[\/,;\n]|\s+-\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  return String(emb.bl || '').trim() || String(emb.booking || '').trim() || lotes[0] || '';
+}
+// Carpetas «para revisar» que se le ofrecen a una carga para atarla a mano: primero las que el lector propuso para esta
+// fila, después las del mismo contrato, después las del mismo cliente (por el nombre en la ruta), después el resto.
+function carpetasParaAtar(emb) {
+  var L = S.lector;
+  if (!L) return [];
+  var ctr = contratoLec(emb.contract), cli = clave(emb.importer);
+  var puntaje = function (c) {
+    if (c.candidatas.indexOf(String(emb._fila)) >= 0) return 0;
+    if (ctr && contratoLec(c.contrato) === ctr) return 1;
+    if (ctr && contratoLec(c.ruta) === ctr) return 1;
+    if (cli && clave(c.ruta).indexOf(cli) >= 0) return 2;
+    return 3;
+  };
+  return L.carpetas.filter(function (c) { return !c.atada; })
+    .map(function (c) { return { c: c, p: puntaje(c) }; })
+    .sort(function (a, b) { return a.p - b.p || a.c.ruta.localeCompare(b.c.ruta, 'es'); });
+}
+function rutaCorta(r) { var p = String(r || '').split(' \\ '); return p.slice(-3).join(' › '); }
+
+function bloqueDocsDrive(emb) {
+  var L = S.lector, h = '<div class="bloque lec"><h3 class="gt">Documentos en Drive</h3>';
+  if (clave(emb._tab) !== clave(HOJA_LEC_CARGAS)) {
+    return h + '<p class="ayuda">Por ahora el lector de carpetas mira solo las cargas de «' + esc(HOJA_LEC_CARGAS) + '».</p></div>';
+  }
+  if (!L) return h + '<p class="ayuda">Leyendo lo que anotó el lector…</p></div>';
+  if (L.error) return h + '<p class="det">No se pudo leer lo que anotó el lector (' + esc(L.error) + ').</p></div>';
+  if (!L.instalado) return h + '<p class="ayuda">El lector de carpetas todavía no corrió en esta planilla.</p></div>';
+  var cs = carpetasDeCarga(emb), docs = docsDeCarpetas(cs).filter(function (d) { return d.tipo !== 'descartado'; });
+  var manual = S.lecAtadoLocal && S.lecAtadoLocal[emb._id];
+
+  if (!cs.length) {
+    if (manual) {
+      h += '<p class="lec-nota">' + ico('check') + '<span>Atada a mano a <b>' + esc(rutaCorta(manual.ruta)) + '</b>. ' +
+        'El lector la lee en la próxima vuelta (unos minutos).</span></p>';
+    } else {
+      h += '<p class="det">El lector todavía no encontró la carpeta de esta carga.</p>';
+      var ops = carpetasParaAtar(emb), ref = refDeCarga(emb);
+      if (!ref) {
+        h += '<p class="ayuda">Para atarle una carpeta a mano, la carga necesita BL, booking o lote.</p>';
+      } else if (ops.length) {
+        var sel = (S.lecElegida && S.lecElegida[emb._id]) || '';
+        h += '<div class="campo"><label for="lec-at-' + esc(emb._id) + '">Elegí su carpeta (las que el lector no pudo atar)</label>' +
+          '<select id="lec-at-' + esc(emb._id) + '" data-lecelegir="' + esc(emb._id) + '"><option value="">—</option>' +
+          ops.map(function (o) {
+            return '<option value="' + esc(o.c.id) + '"' + (o.c.id === sel ? ' selected' : '') + '>' +
+              esc(rutaCorta(o.c.ruta) + (o.p <= 2 ? '  ·  sugerida' : '')) + '</option>';
+          }).join('') + '</select></div>';
+        var elegida = sel && L.carpetas.filter(function (c) { return c.id === sel; })[0];
+        if (elegida) {
+          h += '<p class="ayuda">' + esc(elegida.ruta) + (elegida.motivo ? ' · ' + esc(elegida.motivo) : '') +
+            (elegida.link ? ' · <a href="' + esc(elegida.link) + '" target="_blank" rel="noopener">abrir</a>' : '') + '</p>';
+        }
+        h += '<button type="button" data-act="lecatar" data-f="' + esc(emb._id) + '"' + (!elegida || S.lecTrabajando ? ' disabled' : '') + '>' +
+          ico('check') + 'Atar esta carpeta</button>' +
+          '<p class="ayuda">No se toca nada en Drive: queda anotado en la planilla y el lector la lee en la próxima vuelta.</p>';
+      } else {
+        h += '<p class="ayuda">No hay carpetas sin atar para ofrecer.</p>';
+      }
+    }
+  } else {
+    h += cs.map(function (c) {
+      var aMano = !!L.atados[c.id];
+      return '<p class="lec-carp">' + ico('doc') + '<a href="' + esc(c.link || ('https://drive.google.com/drive/folders/' + c.id)) +
+        '" target="_blank" rel="noopener">' + esc(rutaCorta(c.ruta)) + '</a>' +
+        (aMano ? ' <span class="lec-mano">atada a mano</span> <button type="button" class="lec-link" data-act="lecdesatar" data-f="' +
+          esc(emb._id) + '" data-c="' + esc(c.id) + '"' + (S.lecTrabajando ? ' disabled' : '') + '>Desatar</button>' : '') + '</p>';
+    }).join('');
+
+    var qf = queFalta(emb, docs);
+    if (qf) {
+      var nf = qf.filter(function (q) { return q.estado === 'falta'; }).length, nb = qf.filter(function (q) { return q.estado === 'borrador'; }).length;
+      h += '<p class="lec-sub">Qué pide el contrato · ' + (nf ? '<b>faltan ' + nf + '</b>' : 'no falta ninguno') +
+        (nb ? ' · ' + nb + ' solo en borrador' : '') + '</p><ul class="lec-l">' +
+        qf.map(function (q) {
+          var txt = { ok: 'está', borrador: 'solo borrador', falta: 'falta', mirar: 'mirar a mano' }[q.estado];
+          return '<li class="lec-' + q.estado + '"><span class="lec-pt" aria-hidden="true"></span><span class="lec-nom">' +
+            esc(q.tipo === 'otro' ? q.textos[0] : nombreDoc(q.tipo)) + '</span><span class="lec-est">' + txt + '</span></li>';
+        }).join('') + '</ul>';
+    } else {
+      h += '<p class="ayuda">Este contrato no tiene anotada la lista de documentos que pide (se anota al generar el Sales Contract ' +
+        'desde la app). Abajo está lo que encontró el lector.</p>';
+    }
+
+    var fotos = docs.filter(function (d) { return d.tipo === 'foto'; }), resto = docs.filter(function (d) { return d.tipo !== 'foto'; });
+    h += '<p class="lec-sub">En la carpeta · ' + resto.length + ' documento' + (resto.length === 1 ? '' : 's') +
+      (fotos.length ? ' y ' + fotos.length + ' foto' + (fotos.length === 1 ? '' : 's') : '') + '</p>';
+    if (resto.length) {
+      h += '<ul class="lec-l lec-docs">' + resto.map(function (d) {
+        return '<li><div class="lec-d1"><span class="lec-nom">' + esc(nombreDoc(d.tipo)) + '</span>' +
+          (d.estado ? '<span class="lec-est">' + esc(d.estado) + '</span>' : '') +
+          (d.correccion ? '<span class="lec-mano">corregido</span>' : '') + '</div>' +
+          '<div class="lec-d2">' + (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
+          (d.numero ? ' · <span style="font-family:var(--mono)">' + esc(d.numero) + '</span>' : '') + '</div>' +
+          '<label class="lec-fix">¿Está mal? <select data-lecfix="' + esc(d.id) + '" aria-label="Corregir el tipo de ' + esc(d.archivo) + '"' +
+            (S.lecTrabajando ? ' disabled' : '') + '>' +
+            '<option value="">Dejarlo así</option>' +
+            TIPOS_CORREGIR.filter(function (t) { return t !== d.tipo; }).map(function (t) {
+              return '<option value="' + t + '">Es ' + esc(nombreDoc(t).toLowerCase()) + '</option>';
+            }).join('') +
+            '<option value="descartado">No es de esta carga</option></select></label></li>';
+      }).join('') + '</ul>';
+    }
+  }
+
+  // Pie: cuándo pasó el lector y el botón para pedirle una vuelta ahora.
+  var P = S.lecPedido, est = L.estado || {};
+  h += '<div class="lec-pie">' +
+    (est.ultima ? '<span class="ayuda">El lector pasó por última vez el ' + esc(est.ultima) + (est.avisos ? ' · ' + esc(est.avisos) : '') + '</span>' : '') +
+    (P && P.estado === 'esperando'
+      ? '<span class="ayuda"><b>Pedido enviado.</b> El lector lo toma en hasta 2 minutos y tarda alrededor de 1 más; esto se actualiza solo.</span>'
+      : P && P.estado === 'demora'
+        ? '<span class="ayuda">El lector todavía no contestó. Puede estar apagado o con otra vuelta: probá de nuevo en un rato.</span>'
+        : '') +
+    '<button type="button" data-act="lecleer"' + (P && P.estado === 'esperando' ? ' disabled' : '') + '>' + ico('refresh') + 'Leer la carpeta ahora</button>' +
+    '</div>';
+  return h + '</div>';
+}
+
+async function escribirLector(rango, valores) {
+  return api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent(rango) + '?valueInputOption=RAW', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: valores })
+  });
+}
+function quienSoy() { return S.usuario ? (S.usuario.email || S.usuario.nombre || '') : ''; }
+
+// Corregir el tipo de un documento: se escribe en la columna O de SU fila, que se busca por el id del archivo
+// (nunca por número de fila guardado: el lector agrega filas todo el tiempo).
+async function lectorCorregir(idDoc, valor) {
+  if (!idDoc || !S.lector) return;
+  S.lecTrabajando = true; pintar();
+  try {
+    var r = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_DOCS + "'!A2:A"));
+    var fila = -1;
+    (r.values || []).forEach(function (f, i) { if (fila < 0 && String(f[0] || '') === idDoc) fila = i + 2; });
+    if (fila < 0) throw new Error('el documento ya no está en ' + HOJA_LEC_DOCS);
+    await escribirLector("'" + HOJA_LEC_DOCS + "'!O" + fila, [[valor]]);
+    S.lector.docs.forEach(function (d) { if (d.id === idDoc) { d.correccion = valor; d.tipo = valor || d.tipoLector; } });
+    toast(valor === 'descartado' ? 'Listo: ese archivo ya no cuenta para esta carga' : 'Corregido: ' + nombreDoc(valor), 'ok');
+  } catch (e) {
+    toast('No se pudo guardar la corrección: ' + (e.message || e), 'error');
+  } finally { S.lecTrabajando = false; pintar(); }
+}
+
+async function anotarAtado(fila) {
+  await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_ATA + "'!A1") + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [fila] })
+  });
+}
+function cargaPorId(id) { return ((S.datos && S.datos.filas) || []).filter(function (o) { return o._id === id; })[0] || null; }
+
+async function lectorAtar(idCarga) {
+  var emb = cargaPorId(idCarga), L = S.lector, idC = S.lecElegida && S.lecElegida[idCarga];
+  var c = L && idC && L.carpetas.filter(function (x) { return x.id === idC; })[0];
+  if (!emb || !c) return;
+  var ref = refDeCarga(emb);
+  if (!ref) return;
+  S.lecTrabajando = true; pintar();
+  try {
+    await anotarAtado([c.id, c.ruta, String(emb.contract || '').trim(), ref, quienSoy(), marcaHora(new Date())]);
+    S.lecAtadoLocal = S.lecAtadoLocal || {};
+    S.lecAtadoLocal[idCarga] = { id: c.id, ruta: c.ruta };
+    L.atados[c.id] = { contrato: String(emb.contract || ''), ref: ref };
+    toast('Carpeta atada. El lector la lee en la próxima vuelta', 'ok');
+    lectorPedirLectura(true);
+  } catch (e) {
+    toast('No se pudo atar la carpeta: ' + (e.message || e), 'error');
+  } finally { S.lecTrabajando = false; pintar(); }
+}
+async function lectorDesatar(idCarga, idC) {
+  var L = S.lector, c = L && L.carpetas.filter(function (x) { return x.id === idC; })[0];
+  if (!c) return;
+  S.lecTrabajando = true; pintar();
+  try {
+    await anotarAtado([c.id, c.ruta, 'DESATADA', '', quienSoy(), marcaHora(new Date())]);
+    delete L.atados[c.id];
+    if (S.lecAtadoLocal) delete S.lecAtadoLocal[idCarga];
+    toast('Carpeta desatada. En la próxima vuelta el lector la vuelve a mirar sola', 'ok');
+    lectorPedirLectura(true);
+  } catch (e) {
+    toast('No se pudo desatar: ' + (e.message || e), 'error');
+  } finally { S.lecTrabajando = false; pintar(); }
+}
+
+// «Leer la carpeta ahora»: la app no puede leer Drive (solo tiene permiso sobre los archivos que crea), así que le deja
+// el pedido al lector en LECTOR_ESTADO!J2. El lector mira ese casillero cada 2 minutos, anota K2 al tomarlo e I2 al
+// terminar. Mientras tanto la app vuelve a mirar cada 20 s (hasta 6 minutos) y, cuando terminó, relee lo anotado.
+var LEC_POLL_MS = 20000, LEC_POLL_MAX_MS = 6 * 60000;
+async function lectorPedirLectura(silencioso) {
+  var valor = marcaHora(new Date()) + ' · ' + (quienSoy() || 'app');
+  try {
+    await escribirLector("'" + HOJA_LEC_EST + "'!J1:J2", [['Pedido de lectura (lo escribe la app)'], [valor]]);
+  } catch (e) {
+    if (!silencioso) toast('No se pudo pedir la lectura: ' + (e.message || e), 'error');
+    return;
+  }
+  var antes = (S.lector && S.lector.estado && S.lector.estado.ultima) || '';
+  S.lecPedido = { valor: valor, desde: Date.now(), antes: antes, estado: 'esperando' };
+  if (!silencioso) pintar();
+  if (S.lecTimer) clearTimeout(S.lecTimer);
+  S.lecTimer = setTimeout(lectorMirarPedido, LEC_POLL_MS);
+}
+async function lectorMirarPedido() {
+  var P = S.lecPedido;
+  S.lecTimer = null;
+  if (!P || P.estado !== 'esperando') return;
+  var listo = false;
+  try {
+    var r = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_EST + "'!A2:K2"));
+    var e = (r.values || [])[0] || [];
+    // Terminado: el lector dejó este mismo pedido en I2, o lo tomó (K2) y ya hay una vuelta nueva (A2 cambió).
+    listo = String(e[8] || '') === P.valor || (String(e[10] || '') === P.valor && String(e[0] || '') !== P.antes);
+  } catch (err) { /* se vuelve a probar en la próxima */ }
+  if (listo) {
+    await cargarLector();
+    S.lecPedido = null;
+    if (S.lecAtadoLocal) Object.keys(S.lecAtadoLocal).forEach(function (k) { if (carpetasDeCarga(cargaPorId(k)).length) delete S.lecAtadoLocal[k]; });
+    toast('El lector terminó de leer las carpetas', 'ok');
+    return pintarSiSePuede();
+  }
+  if (Date.now() - P.desde > LEC_POLL_MAX_MS) { P.estado = 'demora'; return pintarSiSePuede(); }
+  S.lecTimer = setTimeout(lectorMirarPedido, LEC_POLL_MS);
+}
+// No se redibuja con el cursor en un cuadro de texto (se perdería lo que se está tipeando): se espera un poco.
+function pintarSiSePuede() {
+  var a = typeof document !== 'undefined' ? document.activeElement : null;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.type !== 'checkbox') { setTimeout(pintarSiSePuede, 3000); return; }
+  pintar();
+}
+
+if (typeof document !== 'undefined') document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (!t || !t.getAttribute) return;
+  var idEl = t.getAttribute('data-lecelegir');
+  if (idEl !== null) { S.lecElegida = S.lecElegida || {}; S.lecElegida[idEl] = t.value; return pintar(); }
+  var idDoc = t.getAttribute('data-lecfix');
+  if (idDoc !== null && t.value) lectorCorregir(idDoc, t.value);
+});
+
 // "buyer.direccion" -> G.buyer.direccion; "productos.1.tns" -> G.productos[1].tns
 function ponerRuta(obj, ruta, valor) {
   var partes = String(ruta).split('.');
@@ -9844,7 +10235,7 @@ async function cargarTodo(rapido, silencioso) {
     } else {
       await Promise.all([
         (async function () { await cargarListas(); await cargarPaisesEmpresas(); await cargarEmpresas(); })(),
-        cargarComentarios(), cargarAdvices()
+        cargarComentarios(), cargarAdvices(), cargarLector()
       ]);
       iniciarSondeoComentarios();
       iniciarSondeoDatos();
@@ -17121,6 +17512,9 @@ function vistaPanel(x) {
     h += '</div>';
   }
 
+  // Documentos en Drive: lo que anotó el lector de carpetas y qué falta (ver bloqueDocsDrive).
+  h += bloqueDocsDrive(emb);
+
   // Ficha: los datos que se miran, no se editan.
   h += '<div class="bloque"><h3 class="gt">Embarque</h3><dl style="margin:0">' +
     kv('Exportador', emb.exporter) +
@@ -18463,6 +18857,9 @@ document.addEventListener('click', function (ev) {
   if (act === 'percolsvolver') { S.perCols = null; return pintar(); }
   if (act === 'percolsok') return crearColumnasPeriodo();
   if (act === 'percolsno') { S.perColsNo = true; return pintar(); }
+  if (act === 'lecleer') { lectorPedirLectura(); return; }
+  if (act === 'lecatar') { lectorAtar(el.getAttribute('data-f')); return; }
+  if (act === 'lecdesatar') { lectorDesatar(el.getAttribute('data-f'), el.getAttribute('data-c')); return; }
   if (act === 'fissin') { marcarSinDocs([el.getAttribute('data-f')], false); return; }
   if (act === 'fisvolver') { marcarSinDocs([el.getAttribute('data-f')], true); return; }
   if (act === 'fissinsel') { marcarSinDocs(idsMarcados(), false); return; }
@@ -19593,7 +19990,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.03-ao';
+var APP_VERSION = '2026.12.03-ap';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
