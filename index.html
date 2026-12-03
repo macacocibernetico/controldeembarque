@@ -7414,9 +7414,10 @@ async function generarWord() {
     var blob = await armarDocx();
     descargar(blob, nombreArchivo('docx'));
     var n = await guardarEmpresasDelGenerador();
+    var dc = await anotarDocsContratoSeguro(G);
     G.estado = null;
     G.hecho = 'Listo: se descargó el Word.' + (n ? ' Se guardaron los datos de ' + n +
-      (n === 1 ? ' empresa' : ' empresas') + ' en la base.' : '');
+      (n === 1 ? ' empresa' : ' empresas') + ' en la base.' : '') + textoDocsAnotados(dc);
   } catch (e) { G.estado = null; G.error = e.message; }
   pintar();
 }
@@ -7489,13 +7490,97 @@ async function generarPdf() {
 
     descargar(pdf, nombreArchivo('pdf'));
     var n = await guardarEmpresasDelGenerador();
+    var dcP = await anotarDocsContratoSeguro(G);
     G.estado = null;
     G.hecho = 'Listo: se descargó el PDF' +
       (enDrive ? ' y quedó una copia en Drive, en «Contratos generados»' : '') + '.' +
-      (n ? ' Se guardaron los datos de ' + n + (n === 1 ? ' empresa' : ' empresas') + ' en la base.' : '');
+      (n ? ' Se guardaron los datos de ' + n + (n === 1 ? ' empresa' : ' empresas') + ' en la base.' : '') + textoDocsAnotados(dcP);
     G.linkDrive = enDrive && enDrive.webViewLink;
   } catch (e) { G.estado = null; G.error = e.message; }
   pintar();
+}
+
+/* ===========================================================================
+   Documentos que pide cada contrato (para el lector de carpetas de Drive).
+   Al generar el Sales Contract se anota en la pestaña DOCS_CONTRATO la lista de «Required documents» tal como salió
+   en el contrato, con su tipo de la lista cerrada. Nunca se borran filas: si el contrato se vuelve a generar con otra
+   lista, se agrega un juego nuevo con su fecha y vale el ÚLTIMO de cada contrato (columna «Anotado el», que se puede
+   ordenar como texto). Si la lista no cambió, no se anota nada. Si falla, el contrato igual se descarga.
+   =========================================================================== */
+var HOJA_DOCS_CTR = 'DOCS_CONTRATO';
+var ENC_DOCS_CTR = ['Contrato', 'Anotado el', 'Tipo', 'Documento (como dice el contrato)', 'Origen', 'Por'];
+
+// Del texto del contrato al tipo de la lista cerrada. El orden importa: seguro antes que factura, aflatoxinas antes
+// que calidad, factura de comisión antes que factura. Lo que no encaja queda «otro» (con su texto en la otra columna).
+var REGLAS_DOC_REQ = [
+  // El seguro primero: su texto suele decir «110% of the invoice value» y no es una factura.
+  ['certificado_seguro', /\b(insurance|seguro)\b/],
+  ['factura_comision', /\b(commission|comision|brokerage)\b/],
+  ['proforma', /\bpro ?forma\b/],
+  ['factura_comercial', /\b(commercial invoice|invoice|factura)\b/],
+  ['bl', /\b(bill of lading|b ?\/ ?l|telex release|seaway bill|conocimiento)\b/],
+  ['packing_list', /\b(packing list|packing)\b/],
+  ['fitosanitario', /\b(phyto\w*|fito\w*)\b/],
+  ['aflatoxinas', /\baflatox\w*/],
+  ['certificado_peso', /\b(weight|peso)\b/],
+  ['limpieza_contenedor', /\b(cleanliness|cleaning|limpieza)\b/],
+  ['fumigacion', /\bfumiga\w*/],
+  ['certificado_calidad', /\b(quality|calidad|analysis|analisis|coa)\b/],
+  ['certificado_origen', /\b(certificate of origin|origin|origen|eur\W?1|form a)\b/]
+];
+function tipoDocRequerido(texto) {
+  var k = clave(texto);
+  for (var i = 0; i < REGLAS_DOC_REQ.length; i++) if (REGLAS_DOC_REQ[i][1].test(k)) return REGLAS_DOC_REQ[i][0];
+  return 'otro';
+}
+function marcaHora(d) {
+  function dos(n) { return String(n).padStart(2, '0'); }
+  return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + ' ' + dos(d.getHours()) + ':' + dos(d.getMinutes()) + ':' + dos(d.getSeconds());
+}
+// Devuelve cuántos documentos anotó (0 si no hacía falta: misma lista que la última vez, o contrato sin lista).
+async function anotarDocsContrato(G) {
+  if (!G || G.modelo === 'expeller') return 0;              // el contrato local de expeller no lleva «Required documents»
+  var datos = datosDelGenerador(G);
+  var docs = (datos.docs_izq || []).concat(datos.docs_der || []);
+  var contrato = String(G.contrato || '').trim();
+  if (!contrato || !docs.length) return 0;
+  var rango = function (r) { return encodeURIComponent("'" + HOJA_DOCS_CTR + "'!" + r); };
+  var meta = await api(BASE + S.cfg.sheetId + '?fields=' + encodeURIComponent('sheets(properties(title))'));
+  var existe = (meta.sheets || []).some(function (h) { return clave(h.properties.title) === clave(HOJA_DOCS_CTR); });
+  var filas = [];
+  if (!existe) {
+    await api(BASE + S.cfg.sheetId + ':batchUpdate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: HOJA_DOCS_CTR } } }] })
+    });
+    await api(BASE + S.cfg.sheetId + '/values/' + rango('A1') + '?valueInputOption=RAW', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [ENC_DOCS_CTR] })
+    });
+  } else {
+    var lei = await api(BASE + S.cfg.sheetId + '/values/' + rango('A2:F'));
+    filas = lei.values || [];
+  }
+  // El último juego anotado de este contrato: si es igual, no se repite.
+  var ult = '';
+  filas.forEach(function (f) { if (clave(f[0]) === clave(contrato) && String(f[1] || '') > ult) ult = String(f[1] || ''); });
+  var firma = function (lista) { return lista.map(function (t) { return clave(t); }).sort().join('\u0001'); };
+  if (ult && firma(filas.filter(function (f) { return clave(f[0]) === clave(contrato) && String(f[1] || '') === ult; })
+                     .map(function (f) { return f[3] || ''; })) === firma(docs)) return 0;
+  var cuando = marcaHora(new Date()), quien = S.usuario ? (S.usuario.email || S.usuario.nombre || '') : '';
+  await api(BASE + S.cfg.sheetId + '/values/' + rango('A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ values: docs.map(function (d) { return [contrato, cuando, tipoDocRequerido(d), d, 'app al generar el contrato', quien]; }) })
+  });
+  return docs.length;
+}
+async function anotarDocsContratoSeguro(G) {
+  try { return { n: await anotarDocsContrato(G) }; }
+  catch (e) { return { error: e.message || String(e) }; }
+}
+function textoDocsAnotados(r) {
+  if (!r) return '';
+  if (r.error) return ' No se pudo anotar la lista de documentos del contrato en «' + HOJA_DOCS_CTR + '» (' + r.error + ').';
+  return r.n ? ' Se anotaron sus ' + r.n + ' documentos requeridos en «' + HOJA_DOCS_CTR + '».' : '';
 }
 
 // "buyer.direccion" -> G.buyer.direccion; "productos.1.tns" -> G.productos[1].tns
@@ -19508,7 +19593,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.03-an';
+var APP_VERSION = '2026.12.03-ao';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
