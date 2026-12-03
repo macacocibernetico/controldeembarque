@@ -5425,6 +5425,10 @@ function aValorSheets(v) {
     var d = new Date(String(v) + 'T00:00:00Z');
     if (!isNaN(d)) return { numberValue: Math.floor((d - EPOCH) / DIA) };
   }
+  // Un número puro (factura 15085, booking 94052565…) va como NÚMERO, igual que cuando se tipea en Sheets. Como texto
+  // quedaba «'15085» y el sistema de facturación del usuario no lo encontraba (03/12/2026). Con ceros adelante
+  // («0012») o con letras, guiones o espacios sigue como texto, para no perder lo escrito.
+  if (typeof v === 'string' && /^(0|[1-9]\d{0,14})$/.test(v.trim())) return { numberValue: Number(v.trim()) };
   return { stringValue: String(v) };
 }
 
@@ -19504,7 +19508,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.11.25-am';
+var APP_VERSION = '2026.12.03-an';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
