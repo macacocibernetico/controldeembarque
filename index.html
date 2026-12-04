@@ -3826,6 +3826,16 @@ body.ent-cash .app .aviso b,body.ent-cash .app .cf-aviso b{color:var(--color-tex
 .docs-pop .dp-pie{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .docs-pop .dp-pie a{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
 .docs-pop .dp-pie .ico{width:14px;height:14px}
+.dp-desc,.dp-rest{flex:none;margin-left:auto;min-height:0;height:19px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:17px;
+  border-radius:999px;cursor:pointer;background:#fff;color:#6B7280;border:1px solid #D1D5DB}
+.dp-desc:hover{color:#B42318;border-color:#E9A6A0}
+.dp-rest{margin-left:0;color:#3455D1;border-color:#C7D2F5}
+.dp-desc:disabled,.dp-rest:disabled{opacity:.5;cursor:default}
+.dp-descs{margin-top:10px}
+.dp-vdesc{background:none;border:0;padding:0;min-height:0;color:#3455D1;text-decoration:underline;cursor:pointer;font-size:12px}
+.dp-desc-l{margin:6px 0 0}
+.dp-desc-l .dp-an{color:#6B7280;text-decoration:line-through}
+.dp-desc-l .dp-an a{color:inherit}
 .dp-marcar{display:inline-flex;flex:none;gap:2px}
 .dp-m{min-height:0;height:19px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:17px;border-radius:999px;cursor:pointer;
   background:#fff;color:#6B7280;border:1px solid #D1D5DB}
@@ -7930,6 +7940,9 @@ function contratoLec(s) {
 function loteLec(s) { return String(s == null ? '' : s).trim().replace(/\.0$/, '').toUpperCase().replace(/^LOTE\s*/, '').replace(/[^A-Z0-9]/g, ''); }
 
 // Columna P de LECTOR_DOCUMENTOS: «borrador» o «final» marcado a mano desde la app (el lector solo agrega filas A-O).
+// Columna Q: «descartado» a mano (está en la carpeta pero no es lo que se le manda al cliente). La columna O = «descartado»
+// (lo viejo: «No es de esta carga») cuenta igual. Un descartado no cuenta para «tengo/pide» y se ve aparte, para recuperarlo.
+function esDescartado(d) { return !!d && (d.tipo === 'descartado' || !!d.descartadoMano); }
 function normEstadoMano(v) { var k = clave(v); return k === 'borrador' ? 'borrador' : k === 'final' ? 'final' : ''; }
 async function cargarLector() {
   var L = { cargado: true, instalado: false, docs: [], carpetas: [], req: {}, estado: null, atados: {}, error: null };
@@ -7942,7 +7955,7 @@ async function cargarLector() {
       return api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + hay[clave(t)] + "'!" + r))
         .then(function (x) { return x.values || []; });
     };
-    var res = await Promise.all([leer(HOJA_LEC_DOCS, 'A2:P'), leer(HOJA_LEC_CARP, 'A2:J'), leer(HOJA_LEC_EST, 'A2:K2'),
+    var res = await Promise.all([leer(HOJA_LEC_DOCS, 'A2:Q'), leer(HOJA_LEC_CARP, 'A2:J'), leer(HOJA_LEC_EST, 'A2:K2'),
                                  leer(HOJA_DOCS_CTR, 'A2:F'), leer(HOJA_LEC_ATA, 'A2:F')]);
     L.instalado = !!res[0];
     (res[0] || []).forEach(function (f, i) {
@@ -7951,7 +7964,7 @@ async function cargarLector() {
       L.docs.push({ fila: i + 2, id: String(f[0]), tipoLector: String(f[5] || '').trim() || 'otro', correccion: corr,
         tipo: corr || String(f[5] || '').trim() || 'otro', estado: String(f[6] || '').trim(), numero: String(f[7] || '').trim(),
         archivo: String(f[8] || ''), carpeta: String(f[9] || ''), via: String(f[10] || ''), detalle: String(f[11] || ''),
-        link: String(f[12] || ''), estadoMano: normEstadoMano(f[15]) });
+        link: String(f[12] || ''), estadoMano: normEstadoMano(f[15]), descartadoMano: !!clave(f[16]) });
     });
     (res[1] || []).forEach(function (f) {
       if (!f[0] || /^\(/.test(String(f[0]))) return;
@@ -8066,9 +8079,9 @@ function resumenDocs(emb) {
   if (!L || !L.instalado || L.error || !emb || clave(emb._tab) !== clave(HOJA_LEC_CARGAS)) return null;
   var cs = carpetasDeCarga(emb);
   if (!cs.length) return null;
-  var docs = docsDeCarpetas(cs).filter(function (d) { return d.tipo !== 'descartado'; });
+  var todos = docsDeCarpetas(cs), docs = todos.filter(function (d) { return !esDescartado(d); });
   var qf = queFalta(emb, docs), resto = docs.filter(function (d) { return d.tipo !== 'foto'; });
-  var R = { cs: cs, docs: docs, resto: resto, qf: qf };
+  var R = { cs: cs, docs: docs, resto: resto, qf: qf, descartados: todos.filter(esDescartado) };
   if (qf) {
     R.total = qf.length;
     R.tengo = qf.filter(function (q) { return q.estado === 'ok' || q.estado === 'borrador'; }).length;
@@ -8110,10 +8123,28 @@ function marcarEstadoDocHtml(d) {
         NOMBRE_ESTADO_DOC[v] + (on ? ' ✓' : '') + '</button>';
     }).join('') + '</span>';
 }
+function botonDescartarHtml(d) {
+  return '<button type="button" class="dp-desc" data-act="docdescartar" data-id="' + esc(d.id) + '"' + (S.lecTrabajando ? ' disabled' : '') +
+    ' title="No se lo mandamos al cliente: deja de contar. Se puede recuperar." aria-label="Descartar ' + esc(d.archivo) + '">Descartar</button>';
+}
+function descartadosHtml(lista) {
+  if (!lista.length) return '';
+  var h = '<div class="dp-descs"><button type="button" class="lec-link dp-vdesc" data-act="docsverdesc" aria-expanded="' + !!S.docsVerDesc + '">' +
+    (S.docsVerDesc ? 'Ocultar' : 'Ver') + ' descartados (' + lista.length + ')</button>';
+  if (S.docsVerDesc) {
+    h += '<ul class="dp-archs dp-desc-l">' + lista.map(function (d) {
+      return '<li class="dp-arch"><button type="button" class="dp-rest" data-act="docrestaurar" data-id="' + esc(d.id) + '"' +
+        (S.lecTrabajando ? ' disabled' : '') + ' aria-label="Volver a contar ' + esc(d.archivo) + '">Volver a contar</button><span class="dp-an">' +
+        (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
+        (d.tipo === 'descartado' ? ' <span class="dp-sub">(no es de esta carga)</span>' : '') + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  return h + '</div>';
+}
 function lineaArchivoDoc(d) {
   return '<li class="dp-arch" data-estado="' + (estadoDoc(d) || 'sin') + (d.estadoMano ? '✓' : '') + '">' + marcarEstadoDocHtml(d) + '<span class="dp-an">' +
     (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
-    (d.sub ? ' <span class="dp-sub">en ' + esc(d.sub.split(' \\ ').join(' › ')) + '</span>' : '') + '</span></li>';
+    (d.sub ? ' <span class="dp-sub">en ' + esc(d.sub.split(' \\ ').join(' › ')) + '</span>' : '') + '</span>' + botonDescartarHtml(d) + '</li>';
 }
 // El detalle que se abre con clic derecho sobre la celda Docs: qué pide el contrato, qué hay y si es borrador o final.
 function docsPopHtml() {
@@ -8146,6 +8177,7 @@ function docsPopHtml() {
         return lineaArchivoDoc(d).replace('<span class="dp-an">', '<span class="dp-an"><b>' + esc(nombreDoc(d.tipo)) + '</b> · ');
       }).join('') + '</ul>';
   }
+  h += descartadosHtml(R.descartados);
   h += '<div class="dp-pie">' + R.cs.map(function (c) {
       return '<a href="' + esc(c.link || ('https://drive.google.com/drive/folders/' + c.id)) + '" target="_blank" rel="noopener">' +
         ico('doc') + 'Abrir la carpeta</a>';
@@ -8186,7 +8218,8 @@ function bloqueDocsDrive(emb) {
   if (!L) return h + '<p class="ayuda">Leyendo lo que anotó el lector…</p></div>';
   if (L.error) return h + '<p class="det">No se pudo leer lo que anotó el lector (' + esc(L.error) + ').</p></div>';
   if (!L.instalado) return h + '<p class="ayuda">El lector de carpetas todavía no corrió en esta planilla.</p></div>';
-  var cs = carpetasDeCarga(emb), docs = docsDeCarpetas(cs).filter(function (d) { return d.tipo !== 'descartado'; });
+  var cs = carpetasDeCarga(emb), todosD = docsDeCarpetas(cs), docs = todosD.filter(function (d) { return !esDescartado(d); });
+  var descD = todosD.filter(esDescartado);
   var manual = S.lecAtadoLocal && S.lecAtadoLocal[emb._id];
 
   if (!cs.length) {
@@ -8250,7 +8283,7 @@ function bloqueDocsDrive(emb) {
       h += '<ul class="lec-l lec-docs">' + resto.map(function (d) {
         return '<li><div class="lec-d1"><span class="lec-nom">' + esc(nombreDoc(d.tipo)) + '</span>' +
           marcarEstadoDocHtml(d) +
-          (d.correccion ? '<span class="lec-mano">corregido</span>' : '') + '</div>' +
+          (d.correccion ? '<span class="lec-mano">corregido</span>' : '') + botonDescartarHtml(d) + '</div>' +
           '<div class="lec-d2">' + (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
           (d.numero ? ' · <span style="font-family:var(--mono)">' + esc(d.numero) + '</span>' : '') + '</div>' +
           '<label class="lec-fix">¿Está mal? <select data-lecfix="' + esc(d.id) + '" aria-label="Corregir el tipo de ' + esc(d.archivo) + '"' +
@@ -8262,6 +8295,7 @@ function bloqueDocsDrive(emb) {
             '<option value="descartado">No es de esta carga</option></select></label></li>';
       }).join('') + '</ul>';
     }
+    h += descartadosHtml(descD);
   }
 
   // Pie: cuándo pasó el lector y el botón para pedirle una vuelta ahora.
@@ -8287,6 +8321,36 @@ function quienSoy() { return S.usuario ? (S.usuario.email || S.usuario.nombre ||
 
 // Marcar a mano borrador / final: columna P de la fila del archivo (buscada por id, como la corrección del tipo).
 // valor '' = desmarcar. Si la columna todavía no tiene título, se lo pone.
+// Escribe una columna de la fila de un archivo en LECTOR_DOCUMENTOS (buscada por id) y pone el título si falta.
+async function escribirColDoc(idDoc, col, titulo, valor) {
+  var r = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_DOCS + "'!A1:A"));
+  var fila = -1;
+  (r.values || []).forEach(function (f, i) { if (i > 0 && fila < 0 && String(f[0] || '') === idDoc) fila = i + 1; });
+  if (fila < 0) throw new Error('el documento ya no está en ' + HOJA_LEC_DOCS);
+  if (titulo) {
+    var t = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_DOCS + "'!" + col + '1:' + col + '1'));
+    if (!((t.values || [])[0] || [])[0]) await escribirLector("'" + HOJA_LEC_DOCS + "'!" + col + '1', [[titulo]]);
+  }
+  await escribirLector("'" + HOJA_LEC_DOCS + "'!" + col + fila, [[valor]]);
+}
+// Descartar (sí = 'descartado') o volver a contar (no). Volver a contar también limpia el viejo «No es de esta carga» (col. O).
+async function lectorDescartar(idDoc, si) {
+  if (!idDoc || !S.lector) return;
+  var d = S.lector.docs.filter(function (x) { return x.id === idDoc; })[0];
+  S.lecTrabajando = true; pintar();
+  try {
+    await escribirColDoc(idDoc, 'Q', 'Descartado (a mano)', si ? 'descartado' : '');
+    if (!si && d && d.correccion === 'descartado') await escribirColDoc(idDoc, 'O', '', '');
+    S.lector.docs.forEach(function (x) {
+      if (x.id !== idDoc) return;
+      x.descartadoMano = si;
+      if (!si && x.correccion === 'descartado') { x.correccion = ''; x.tipo = x.tipoLector; }
+    });
+    toast(si ? 'Descartado: ya no cuenta. Lo recuperás en «Ver descartados».' : 'Listo: vuelve a contar', 'ok');
+  } catch (e) {
+    toast('No se pudo guardar: ' + (e.message || e), 'error');
+  } finally { S.lecTrabajando = false; pintar(); }
+}
 async function lectorMarcarEstado(idDoc, valor) {
   if (!idDoc || !S.lector) return;
   S.lecTrabajando = true; pintar();
@@ -19343,6 +19407,9 @@ document.addEventListener('click', function (ev) {
     return pintar();
   }
   if (act === 'docscerrar') { S.docsPop = null; return pintar(); }
+  if (act === 'docdescartar') return lectorDescartar(el.getAttribute('data-id'), true);
+  if (act === 'docrestaurar') return lectorDescartar(el.getAttribute('data-id'), false);
+  if (act === 'docsverdesc') { S.docsVerDesc = !S.docsVerDesc; return pintar(); }
   if (act === 'docestado') {
     var idE = el.getAttribute('data-id'), vE = el.getAttribute('data-v');
     var dE = S.lector && S.lector.docs.filter(function (x) { return x.id === idE; })[0];
@@ -20577,7 +20644,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.04-av';
+var APP_VERSION = '2026.12.04-aw';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
