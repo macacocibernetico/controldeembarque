@@ -18381,6 +18381,9 @@ function exportarCSV() {
 
 function pintar() {
   if (S.ordenFijo && S.ordenFijo.ctx !== ctxOrden()) S.ordenFijo = null;
+  // Cerrar el panel de una carga también acomoda la lista (pedido del 04/12/2026): mientras está abierto, quieta.
+  if (S.ordenFijo && S.selAntes && !S.sel) S.ordenFijo = null;
+  S.selAntes = S.sel;
   var foco = document.activeElement;
   var id = foco && foco.id, pos = null;
   try { pos = foco && foco.selectionStart; } catch (e) {}
@@ -20574,7 +20577,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.04-au';
+var APP_VERSION = '2026.12.04-av';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
