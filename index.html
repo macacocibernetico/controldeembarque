@@ -2447,7 +2447,10 @@ button:disabled{cursor:not-allowed}
 .ctr-aviso-cerrar button{min-height:44px;padding:0 16px;border:1px solid #e0a800;border-radius:980px;background:#fff;color:#5c4000;font:inherit;font-weight:600;cursor:pointer}
 @media(max-width:900px){.ctr-pie{flex-wrap:wrap}.ctr-pie .btn-estado{min-height:44px}}
 /* Rango de celdas, suma y búsqueda en la planilla */
-.tbl-hoja td.cel-rango{background:rgba(26,115,232,.14) !important;
+/* El color de la celda es un dato (semáforo / pintado, va en style=): la selección lo tiñe por encima, no lo reemplaza */
+.tbl-hoja td.cel-rango:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja){background:rgba(26,115,232,.14) !important}
+.tbl-hoja td.cel-rango:is([data-bg],.cel-ok,.cel-pendiente,.cel-atencion,.cel-naranja){background-image:linear-gradient(rgba(26,115,232,.14),rgba(26,115,232,.14)) !important}
+.tbl-hoja td.cel-rango{
   box-shadow:var(--rt,inset 0 0 0 0 transparent),var(--rb,inset 0 0 0 0 transparent),var(--rl,inset 0 0 0 0 transparent),var(--rr,inset 0 0 0 0 transparent)}
 .tbl-hoja td.rg-t{--rt:inset 0 2px 0 #1a73e8}
 .tbl-hoja td.rg-b{--rb:inset 0 -2px 0 #1a73e8}
@@ -2967,7 +2970,8 @@ body.ent .tbl-hoja tbody tr.fila-sel td.nrofila{background:var(--color-primary) 
 body.ent .tbl-hoja tbody tr.fila-sel td{border-bottom-color:var(--color-primary)}
 body.ent .tbl-hoja td.nrofila:hover{background:var(--color-primary-soft)}
 body.ent .tbl-hoja td.nrofila:focus-visible{outline:2px solid var(--color-primary);outline-offset:-2px}
-body.ent .tbl-hoja td.cel-rango{background:rgba(49,88,213,.10) !important}
+body.ent .tbl-hoja td.cel-rango:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja){background:rgba(49,88,213,.10) !important}
+body.ent .tbl-hoja td.cel-rango:is([data-bg],.cel-ok,.cel-pendiente,.cel-atencion,.cel-naranja){background-image:linear-gradient(rgba(49,88,213,.10),rgba(49,88,213,.10)) !important}
 body.ent .tbl-hoja td.rg-t{--rt:inset 0 2px 0 var(--color-primary)}
 body.ent .tbl-hoja td.rg-b{--rb:inset 0 -2px 0 var(--color-primary)}
 body.ent .tbl-hoja td.rg-l{--rl:inset 2px 0 0 var(--color-primary)}
@@ -3787,6 +3791,278 @@ body.ent-cash .app .aviso b,body.ent-cash .app .cf-aviso b{color:var(--color-tex
 .lec .lec-link{background:none;border:0;padding:0 4px;min-height:0;color:var(--color-primary);text-decoration:underline;cursor:pointer;font-size:12px}
 .lec .lec-nota{display:flex;gap:6px;align-items:flex-start;font-size:13px;margin:0}
 .lec .lec-pie{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}
+/* Celda Docs: contador «tengo/pide» (5/9). Chico, a la derecha, con fondo propio: el color de la celda (semáforo) no cambia. */
+.tbl-hoja td.con-doccnt{position:relative}
+.doc-cnt{float:right;margin:0 0 0 6px;padding:0 4px;min-width:26px;text-align:center;font:600 10.5px/16px var(--font-mono,ui-monospace,monospace);
+  font-variant-numeric:tabular-nums;color:#1F2937;background:rgba(255,255,255,.82);border:1px solid rgba(17,24,39,.16);border-radius:4px;
+  margin-top:1px;pointer-events:none}
+.doc-cnt.dc-completo{color:#166534;border-color:rgba(22,101,52,.35)}
+.doc-cnt.dc-bor{border-style:dashed}
+/* Detalle de documentos (clic derecho > Ver documentos) */
+.docs-pop{width:400px}
+.docs-pop .dp-res{margin:2px 0 8px;font-size:12.5px;color:var(--color-text-secondary,#4B5563)}
+.docs-pop .dp-res b{color:var(--color-danger,#B42318)}
+.docs-pop .dp-l,.docs-pop .dp-archs{list-style:none;margin:0;padding:0}
+.docs-pop .dp-req{padding:6px 0;border-bottom:1px solid var(--color-border,#E5E7EB)}
+.docs-pop .dp-r1{display:flex;align-items:center;gap:8px;font-size:13px}
+.docs-pop .lec-pt{flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:#9CA3AF}
+.docs-pop .lec-ok .lec-pt{background:var(--color-success,#15803D)}
+.docs-pop .lec-borrador .lec-pt{background:var(--color-warning,#B45309)}
+.docs-pop .lec-falta .lec-pt{background:var(--color-danger,#B42318)}
+.docs-pop .dp-nom{flex:1 1 auto;min-width:0}
+.docs-pop .dp-e{flex:none;font-size:12px;color:var(--color-text-secondary,#4B5563)}
+.docs-pop .lec-falta .dp-e{color:var(--color-danger,#B42318);font-weight:600}
+.docs-pop .lec-borrador .dp-e{color:var(--color-warning,#B45309);font-weight:600}
+.docs-pop .dp-archs{margin:4px 0 0 16px}
+.docs-pop .dp-arch{display:flex;align-items:baseline;gap:6px;font-size:12px;padding:2px 0;color:var(--color-text-secondary,#4B5563)}
+.docs-pop .dp-an{min-width:0;word-break:break-word}
+.docs-pop .dp-sub{color:#6B7280}
+.docs-pop .dp-est{flex:none;font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;line-height:17px;border:1px solid transparent}
+.docs-pop .dp-final{background:#E7F6EC;color:#166534;border-color:#B7E1C3}
+.docs-pop .dp-borrador{background:#FFF4E0;color:#92400E;border-color:#F3D19C;border-style:dashed}
+.docs-pop .dp-sin{background:#F3F4F6;color:#4B5563;border-color:#E5E7EB}
+.docs-pop .dp-sub2{margin:10px 0 4px;font-size:12px;font-weight:600;color:var(--color-text-secondary,#4B5563)}
+.docs-pop .dp-otros{margin-left:0}
+.docs-pop .dp-pie{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.docs-pop .dp-pie a{display:inline-flex;align-items:center;gap:5px;font-size:12.5px}
+.docs-pop .dp-pie .ico{width:14px;height:14px}
+.dp-marcar{display:inline-flex;flex:none;gap:2px}
+.dp-m{min-height:0;height:19px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:17px;border-radius:999px;cursor:pointer;
+  background:#fff;color:#6B7280;border:1px solid #D1D5DB}
+.dp-m:hover{border-color:#9CA3AF;color:#374151}
+.dp-m-borrador.on,.dp-m-borrador.auto{background:#FFF4E0;color:#92400E;border-color:#D9A14A}
+.dp-m-final.on,.dp-m-final.auto{background:#E7F6EC;color:#166534;border-color:#6FBF88}
+.dp-m.auto{border-style:dashed}
+.dp-m:disabled{opacity:.5;cursor:default}
+.lec .lec-d1 .dp-est{flex:none;font-size:10.5px;font-weight:600;padding:0 6px;border-radius:999px;line-height:17px;border:1px solid transparent}
+.lec .dp-final{background:#E7F6EC;color:#166534;border-color:#B7E1C3}
+.lec .dp-borrador{background:#FFF4E0;color:#92400E;border-color:#F3D19C;border-style:dashed}
+.lec .dp-sin{background:#F3F4F6;color:#4B5563;border-color:#E5E7EB}
+.docs-pop .dp-nota{margin:8px 0 0;font-size:11.5px;color:#6B7280}
+/* ===========================================================================
+   Fase 07 · «Premium operational workspace» — Cargas (escritorio) y menú lateral
+   Tokens semánticos nuevos (--ui-*): por ahora los usan Cargas (body.ent-carga), el menú lateral y el menú del
+   clic derecho. Las otras pantallas siguen con los de las fases 01-06 hasta que se migren.
+   Nada de esto cambia qué se muestra ni cómo funciona: solo proporciones, color, tipografía y estados.
+   Los colores de las celdas (semáforos, pintado) son DATOS: se dibujan con style= en la celda y acá no se tocan;
+   el hover y la selección se superponen con una capa (background-image) sin taparlos.
+   =========================================================================== */
+:root{
+  --ui-bg:#F7F8FA;--ui-surface:#FFFFFF;--ui-surface-2:#F3F5F7;--ui-surface-3:#FAFBFC;
+  --ui-text:#18212F;--ui-text-2:#4B5563;--ui-text-3:#626B7C;   /* text-3 llega a 4,5:1 también sobre --ui-surface-2 */
+  --ui-border:#E5E7EB;--ui-border-subtle:#EDF0F2;--ui-border-strong:#D5DAE1;
+  --ui-accent:#3455D1;--ui-accent-hover:#2947B8;--ui-accent-soft:#EDF1FF;--ui-accent-line:rgba(52,85,209,.32);
+  --ui-sel:#EDF1FF;--ui-sel-tint:rgba(52,85,209,.08);--ui-hover-tint:rgba(24,33,47,.028);
+  --ui-op-green:#E0F0E7;--ui-op-red:#F8E2E2;
+  --ui-r-btn:6px;--ui-r-input:7px;--ui-r-seg:7px;--ui-r-menu:10px;--ui-r-box:8px;
+  --ui-h-ctl:32px;--ui-h-tool:30px;--ui-h-row:32px;--ui-h-head:34px;
+  --ui-shadow-menu:0 10px 28px rgba(16,24,40,.12),0 2px 6px rgba(16,24,40,.06);
+  --ui-shadow-seg:0 1px 2px rgba(16,24,40,.08),0 0 0 1px rgba(16,24,40,.04);
+  --ui-dur:120ms;--ui-ease:cubic-bezier(.2,0,0,1);
+}
+
+/* ---------- Menú del clic derecho (en todas las pantallas: hoy solo existe en la planilla) ---------- */
+.com-ctx{min-width:220px;padding:5px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:var(--ui-r-menu);
+  box-shadow:var(--ui-shadow-menu);font-family:var(--font-sans);animation:uiMenuIn var(--ui-dur) var(--ui-ease)}
+.com-ctx button,body.ent .com-ctx button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:32px;padding:0 10px;
+  border:0;border-radius:6px;background:none;font-family:var(--font-sans);font-size:13px;font-weight:400;line-height:18px;color:var(--ui-text);text-align:left;box-shadow:none}
+.com-ctx button:hover,.com-ctx button:focus-visible{background:var(--ui-surface-2);outline:none}
+.com-ctx .ico{width:15px;height:15px;flex:none;color:var(--ui-text-2)}
+.com-ctx .atajo{margin-left:auto;padding-left:16px;font-size:12px;color:var(--ui-text-3);font-variant-numeric:tabular-nums;letter-spacing:0}
+@keyframes uiMenuIn{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.com-ctx{animation:none}}
+
+@media (min-width:901px){
+
+/* ---------- Menú lateral ---------- */
+:root{--lateral-w:216px}
+.lateral{padding:var(--space-4) 10px var(--space-3);background:var(--ui-surface);border-right:1px solid var(--ui-border)}
+.lat-marca{gap:10px;padding:2px 8px var(--space-5)}
+.lat-marca .logo{width:22px;height:22px;padding:3px;box-sizing:content-box;border-radius:7px;background:var(--ui-accent-soft);color:var(--ui-accent)}
+.lat-marca b{font-size:14px;line-height:18px;font-weight:600;color:var(--ui-text);letter-spacing:-.005em}
+.lat-marca span{font-size:11.5px;line-height:15px;color:var(--ui-text-3);max-width:140px}
+.nav-items{gap:1px}
+.nav-item{min-height:34px;gap:10px;padding:0 8px;border-radius:var(--ui-r-btn);font-size:13.5px;font-weight:500;color:var(--ui-text-2)}
+.nav-item .nav-ico{width:17px;height:17px;color:var(--ui-text-3)}
+.nav-item:hover{background:var(--ui-surface-2);color:var(--ui-text)}
+.nav-item:hover .nav-ico{color:var(--ui-text-2)}
+.nav-item[aria-current=true],.nav-item[aria-current=true]:hover{background:var(--ui-accent-soft);color:var(--ui-accent);font-weight:600}
+.nav-item[aria-current=true] .nav-ico,.nav-item[aria-current=true]:hover .nav-ico{color:var(--ui-accent)}
+.nav-item .badge{min-width:20px;height:18px;padding:0 5px;border-radius:5px;font-size:11px;font-weight:600;background:#FBEAEA;border-color:transparent;color:#B42318}
+.nav-sec{margin:var(--space-4) 8px 0;padding:var(--space-3) 0 6px;border-top:1px solid var(--ui-border-subtle);font-size:11px;line-height:14px;font-weight:600;
+  color:var(--ui-text-3);text-transform:none;letter-spacing:.01em}
+.nav-sub{min-height:30px;padding:0 8px 0 35px;border-radius:var(--ui-r-btn);font-size:13px;color:var(--ui-text-2)}
+.nav-sub:hover{background:var(--ui-surface-2);color:var(--ui-text)}
+.nav-sub[aria-current=true],.nav-sub[aria-current=true]:hover{background:var(--ui-surface-2);color:var(--ui-text);font-weight:500}
+.nav-sub .n{font-size:11.5px;color:var(--ui-text-3)}
+.nav-sub[aria-current=true] .n{color:var(--ui-text-2)}
+.lat-pie{padding-top:var(--space-2);border-top:1px solid var(--ui-border-subtle);gap:1px}
+.nav-acc{min-height:30px;padding:0 8px;gap:10px;border-radius:var(--ui-r-btn);font-size:13px;font-weight:500;color:var(--ui-text-2)}
+.nav-acc .nav-ico{width:16px;height:16px;color:var(--ui-text-3)}
+.nav-acc:hover{background:var(--ui-surface-2);color:var(--ui-text)}
+.lat-user{display:flex;align-items:center;gap:6px;margin:var(--space-2) 0 0;padding:0 8px;font-size:12px;color:var(--ui-text-2)}
+.lat-punto{width:6px;height:6px}
+.lat-punto.ok{background:#22A05B;box-shadow:0 0 0 2px rgba(34,160,91,.14)}
+.lat-version{margin:2px 0 0;padding:0 8px;font-size:11px;line-height:15px;color:var(--ui-text-3);font-variant-numeric:tabular-nums}
+
+/* ---------- Cargas: base ---------- */
+body.ent-carga{background:var(--ui-bg);color:var(--ui-text)}
+body.ent-carga .app{--color-text-secondary:var(--ui-text-2);--color-primary:var(--ui-accent);--color-primary-hover:var(--ui-accent-hover);--color-primary-soft:var(--ui-accent-soft);
+  --color-border:var(--ui-border);--color-surface-2:var(--ui-surface-2);color:var(--ui-text);padding:22px 28px 80px}
+
+/* Encabezado en tres niveles, sin tocar el orden del HTML (las pruebas y el teclado lo usan):
+   la barra .filtros se «disuelve» (display:contents) y sus botones se acomodan con order.
+   1) título + conteo · selector de vista · Cargar embarque   2) tipo · buscar · ordenar · filtros · deshacer   3) herramientas de la planilla */
+body.ent-carga .app{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:12px;align-content:flex-start}
+/* Orden visual: avisos (0) · título 1, vista 2, cargar 3 · aviso amarillo 4 · tipo 5, buscar 6, ordenar 7, filtros 8, deshacer/conteo 9 · el resto 20 en el orden del HTML */
+body.ent-carga .app > *{order:20;flex:1 1 100%;min-width:0;margin-top:0;margin-bottom:0}
+body.ent-carga .app > .error,body.ent-carga .app > .ok-aviso{order:0}
+body.ent-carga .app > .saltar{flex:none}
+body.ent-carga .titulo-vista{order:1;flex:1 1 auto;margin:0;align-items:baseline;gap:10px;min-height:var(--ui-h-ctl)}
+body.ent-carga .titulo-vista h1{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.012em;color:var(--ui-text)}
+body.ent-carga .titulo-vista p{font-size:13px;color:var(--ui-text-3);font-variant-numeric:tabular-nums}
+body.ent-carga .filtros,body.ent-carga .filtros .barra-modos{display:contents}
+body.ent-carga .filtros > *,body.ent-carga .barra-modos > *{flex:none}
+body.ent-carga .filtros .modos{order:2;margin:0}
+body.ent-carga .filtros .alta-chica{order:3}
+body.ent-carga .app > .pc-banner,body.ent-carga .app > .per-banner{order:4}
+body.ent-carga .app > .segmento:not(.solo-movil){order:5;flex:none;margin:0}
+body.ent-carga .filtros #busca-cargas{order:6}
+body.ent-carga .filtros #orden,body.ent-carga .filtros .reordenar{order:7}
+body.ent-carga .filtros [data-act=pfiltros]{order:8}
+body.ent-carga .app > .conteo{order:9}
+body.ent-carga .filtros .hist-btns,body.ent-carga .filtros .cfg-wrap{order:10}
+body.ent-carga .filtros #busca-cargas{flex:1 1 220px;width:auto;min-width:180px;max-width:340px}   /* base chica para que la fila no se parta; crece hasta 340 */
+/* el conteo ocupa lo que sobra de la fila (alineado a la derecha, se recorta si no entra) */
+body.ent-carga .app > .conteo{flex:1 1 0;min-width:90px;text-align:right}
+body.ent-carga .conteo{margin:0;font-size:12px;color:var(--ui-text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.ent-carga .caja-filtros{margin:0}
+body.ent-carga .pc-banner,body.ent-carga .per-banner{margin:0;border-radius:var(--ui-r-box);border-color:#F3E3B5;background:#FFFAEB;padding:8px 8px 8px 14px}
+
+/* Botones y campos */
+body.ent-carga .app button,body.ent-carga .panel button{border-radius:var(--ui-r-btn);border-color:var(--ui-border);color:var(--ui-text);font-weight:500;letter-spacing:0;
+  transition:background-color var(--ui-dur) var(--ui-ease),border-color var(--ui-dur) var(--ui-ease),color var(--ui-dur) var(--ui-ease),box-shadow var(--ui-dur) var(--ui-ease)}
+body.ent-carga .app button:hover,body.ent-carga .panel button:hover{background:var(--ui-surface-2);border-color:var(--ui-border-strong)}
+body.ent-carga .app button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
+body.ent-carga .app .primario,body.ent-carga .app .alta-chica{background:var(--ui-accent);border-color:var(--ui-accent);color:#fff;box-shadow:0 1px 1px rgba(16,24,40,.08)}
+body.ent-carga .app .primario:hover,body.ent-carga .app .alta-chica:hover{background:var(--ui-accent-hover);border-color:var(--ui-accent-hover);color:#fff}
+body.ent-carga .filtros .alta-chica{gap:6px;padding:0 12px 0 10px}
+body.ent-carga .filtros .alta-chica .ico{width:14px;height:14px}
+body.ent-carga .app input:not([type=checkbox]):not([type=radio]),body.ent-carga .app select{border-radius:var(--ui-r-input);border-color:var(--ui-border);color:var(--ui-text);
+  transition:border-color var(--ui-dur) var(--ui-ease),box-shadow var(--ui-dur) var(--ui-ease)}
+body.ent-carga .app input:not([type=checkbox]):not([type=radio]):hover,body.ent-carga .app select:hover{border-color:var(--ui-border-strong)}
+body.ent-carga .app input:not([type=checkbox]):not([type=radio]):focus,body.ent-carga .app select:focus{border-color:var(--ui-accent);box-shadow:0 0 0 3px rgba(52,85,209,.14);outline:none}
+body.ent-carga .app input::placeholder{color:var(--ui-text-3)}
+body.ent-carga .filtros [data-act=pfiltros][aria-pressed=true]{background:var(--ui-accent-soft);border-color:var(--ui-accent-line);color:var(--ui-accent)}
+body.ent-carga .hist-btns{gap:2px}
+body.ent-carga .hist-btns button{min-width:30px;width:30px;min-height:30px;height:30px;border-color:transparent;background:transparent;color:var(--ui-text-2)}
+body.ent-carga .hist-btns button:hover{background:var(--ui-surface-2);border-color:transparent}
+body.ent-carga .hist-btns button:disabled{opacity:.38}
+
+/* Controles segmentados: Todos/Maní/Expeller/Aceite y Tarjetas/Planilla/Por exportador, el mismo lenguaje */
+body.ent-carga .segmento,body.ent-carga .modos{background:var(--ui-surface-2);border:1px solid var(--ui-border-subtle);border-radius:var(--ui-r-seg);padding:2px;gap:2px;height:var(--ui-h-ctl);box-sizing:border-box;align-items:stretch}
+body.ent-carga .app .segmento button,body.ent-carga .app .modos button{min-height:0;height:100%;padding:0 10px;border:0;border-radius:5px;background:transparent;
+  font-size:13px;font-weight:500;color:var(--ui-text-2);box-shadow:none}
+body.ent-carga .app .segmento button:hover,body.ent-carga .app .modos button:hover{background:rgba(255,255,255,.6);color:var(--ui-text);border:0}
+body.ent-carga .app .segmento button[aria-pressed=true],body.ent-carga .app .modos button[aria-pressed=true]{background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-shadow-seg);font-weight:500}
+body.ent-carga .segmento .cnt{margin-left:5px;font-size:11.5px;font-weight:400;color:var(--ui-text-3);font-variant-numeric:tabular-nums}
+body.ent-carga .segmento button[aria-pressed=true] .cnt{color:var(--ui-text-2)}
+
+/* ---------- Nivel 3: barra de la planilla pegada a la tabla (una sola pieza) ---------- */
+/* La planilla ya no «se escapa» del ancho del contenido (antes se calculaba con el ancho viejo del menú): mismo borde que el encabezado */
+body.ent-carga .app > .full:not(.pantalla-completa){width:auto;margin-left:0;margin-right:0;padding:0}
+body.ent-carga .full > .hoja-barra{position:sticky;top:0;z-index:35;display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:0;padding:5px 6px;
+  background:var(--ui-surface);border:1px solid var(--ui-border);border-bottom-color:var(--ui-border-subtle);border-radius:var(--ui-r-box) var(--ui-r-box) 0 0}
+body.ent-carga .full > .hoja{border:1px solid var(--ui-border);border-top:0;border-radius:0 0 var(--ui-r-box) var(--ui-r-box);background:var(--ui-surface)}
+body.ent-carga .hoja-barra button,body.ent-carga .app .hoja-barra button{min-height:var(--ui-h-tool);height:var(--ui-h-tool);padding:0 9px;gap:6px;border:1px solid transparent;
+  background:transparent;color:var(--ui-text-2);font-size:13px;font-weight:500}
+body.ent-carga .app .hoja-barra button:hover{background:var(--ui-surface-2);border-color:transparent;color:var(--ui-text)}
+body.ent-carga .app .hoja-barra button:disabled{opacity:1;color:#AEB5C0;background:transparent}
+body.ent-carga .app .hoja-barra button:disabled .ico{color:#C2C8D0}
+body.ent-carga .hoja-barra .ico{width:15px;height:15px;color:var(--ui-text-3)}
+body.ent-carga .app .hoja-barra button:hover .ico{color:var(--ui-text-2)}
+body.ent-carga .app .hoja-barra .btn-full[aria-pressed=true],body.ent-carga .app .hoja-barra .btn-buscar[aria-pressed=true],
+body.ent-carga .app .hoja-barra .btn-pintar[aria-expanded=true]{background:var(--ui-accent-soft);color:var(--ui-accent);border-color:transparent}
+body.ent-carga .app .hoja-barra [aria-pressed=true] .ico,body.ent-carga .app .hoja-barra [aria-expanded=true] .ico{color:var(--ui-accent)}
+/* separadores finos entre grupos: vista · edición · operaciones */
+body.ent-carga .hoja-barra .btn-com,body.ent-carga .hoja-barra .sel-info-w{position:relative;margin-left:9px}
+body.ent-carga .hoja-barra .btn-com::before,body.ent-carga .hoja-barra .sel-info-w::before{content:'';position:absolute;left:-6px;top:7px;bottom:7px;width:1px;background:var(--ui-border)}
+body.ent-carga .hoja-barra .sel-info-w{display:inline-flex;align-items:center;gap:2px}
+body.ent-carga .hoja-barra .sel-info-w:empty{display:none}
+body.ent-carga .hoja-barra .sel-info{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+body.ent-carga .hoja-barra .sel-info > b{padding:0 6px 0 4px;font-size:12.5px;font-weight:600;color:var(--ui-text);font-variant-numeric:tabular-nums}
+/* «Pasar a A facturar»: relevante, pero sin competir con «Cargar embarque» (el único azul lleno de la pantalla) */
+body.ent-carga .app .hoja-barra .btn-pasar,body.ent-carga .app .hoja-barra .sel-fact{background:var(--ui-accent-soft);border-color:transparent;color:var(--ui-accent);font-weight:500}
+body.ent-carga .app .hoja-barra .btn-pasar .ico,body.ent-carga .app .hoja-barra .sel-fact .ico{color:var(--ui-accent)}
+body.ent-carga .app .hoja-barra .btn-pasar:hover,body.ent-carga .app .hoja-barra .sel-fact:hover{background:#E1E8FF;color:var(--ui-accent-hover);border-color:transparent}
+body.ent-carga .app .hoja-barra .btn-elim:hover{background:#FDF0F0;color:#B42318}
+body.ent-carga .hoja-barra > .ayuda{margin-left:auto !important;padding:0 8px;font-size:12px;color:var(--ui-text-3);font-variant-numeric:tabular-nums}
+body.ent-carga .hoja-barra .btn-cfg{color:var(--ui-text-2)}
+body.ent-carga .hoja-barra .pal-pop{border:1px solid var(--ui-border);border-radius:var(--ui-r-menu);box-shadow:var(--ui-shadow-menu)}
+
+/* ---------- La planilla: data grid ---------- */
+body.ent-carga .hoja{scrollbar-width:thin;scrollbar-color:#C9CFD8 transparent}
+body.ent-carga .hoja::-webkit-scrollbar{width:11px;height:11px}
+body.ent-carga .hoja::-webkit-scrollbar-track{background:transparent}
+body.ent-carga .hoja::-webkit-scrollbar-thumb{background:#CDD3DB;border:3px solid var(--ui-surface);border-radius:8px;min-height:40px}
+body.ent-carga .hoja::-webkit-scrollbar-thumb:hover{background:#AEB6C2}
+body.ent-carga .hoja::-webkit-scrollbar-corner{background:var(--ui-surface)}
+body.ent-carga .tbl-hoja{font-size:13px;color:var(--ui-text);font-variant-numeric:tabular-nums}
+body.ent-carga .tbl-hoja th{height:var(--ui-h-head);padding:0 8px 0 10px;background:var(--ui-surface-3);color:var(--ui-text-2);font-size:12px;font-weight:500;
+  border-right:1px solid var(--ui-border-subtle);border-bottom:1px solid var(--ui-border);box-shadow:none}
+body.ent-carga .tbl-hoja th .th-ord,body.ent-carga .tbl-hoja th .th-lbl{font-size:12px;font-weight:500;color:var(--ui-text-2)}
+body.ent-carga .tbl-hoja th .th-ord:hover{color:var(--ui-text)}
+body.ent-carga .tbl-hoja th .th-candado .ico{width:11px;height:11px}
+body.ent-carga .tbl-hoja th .th-candado{opacity:.5}
+body.ent-carga .tbl-hoja th .th-filtro{min-width:24px;width:24px;height:24px;min-height:24px;border-radius:5px;opacity:.38}
+body.ent-carga .tbl-hoja th .th-filtro .ico{width:11px;height:11px}
+body.ent-carga .tbl-hoja th:hover .th-filtro,body.ent-carga .tbl-hoja th .th-filtro.on,body.ent-carga .tbl-hoja th .th-filtro.abierta{opacity:1}
+body.ent-carga .app .tbl-hoja th .th-filtro:hover{background:var(--ui-surface-2)}
+body.ent-carga .tbl-hoja th.th-filtrada{background:#F1F4FE;color:var(--ui-accent)}
+body.ent-carga .tbl-hoja th.th-filtrada .th-ord{color:var(--ui-accent)}
+body.ent-carga .tbl-hoja th .th-resize:hover{background:var(--ui-accent-line)}
+body.ent-carga .tbl-hoja td{height:var(--ui-h-row);padding:0 10px;border-right:1px solid var(--ui-border-subtle);border-bottom:1px solid var(--ui-border-subtle);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;line-height:18px}
+body.ent-carga .tbl-hoja th.nrofila,body.ent-carga .tbl-hoja td.nrofila{background:var(--ui-surface-3);color:var(--ui-text-3);font-size:11.5px;font-weight:400;text-align:right;padding:0 8px}
+body.ent-carga .tbl-hoja th.sel-col,body.ent-carga .tbl-hoja td.sel-col{background:var(--ui-surface-3)}
+body.ent-carga .tbl-hoja th.sel-col .ico{width:13px;height:13px;color:var(--ui-text-3)}
+body.ent-carga .tbl-hoja td.col-fija{background:var(--ui-surface)}
+body.ent-carga .tbl-hoja th.col-fija{background:var(--ui-surface-3)}
+body.ent-carga .tbl-hoja td[data-c="eta"]{background:var(--ui-surface-3);font-weight:500;color:var(--ui-text)}
+/* Hover: una capa tenue arriba del fondo (no reemplaza los colores de la celda ni cambia el texto) */
+body.ent-carga .tbl-hoja tbody tr:hover td:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja),body.ent-carga .tbl-hoja tbody tr:hover td.col-fija:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja){
+  background-image:linear-gradient(var(--ui-hover-tint),var(--ui-hover-tint))}
+body.ent-carga .tbl-hoja tbody tr:hover td:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja):not(.cel-rango):not(.cel-busca):not(.cel-busca-act){background-color:#FAFBFC}
+body.ent-carga .tbl-hoja tbody tr:hover td[data-c="eta"]:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja),body.ent-carga .tbl-hoja tbody tr:hover td.nrofila{background-color:#F4F6F8}
+/* Celda marcada: contorno azul fino, sin sombra ni corrimiento */
+body.ent-carga .tbl-hoja td.cel-act{outline:2px solid var(--ui-accent);outline-offset:-2px}
+/* Rango (varias celdas): tinte azul ENCIMA del color de la celda, con borde de 1,5 px alrededor del bloque */
+body.ent-carga .tbl-hoja td.cel-rango:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja){background-color:var(--ui-sel) !important}
+body.ent-carga .tbl-hoja td.cel-rango:is([data-bg],.cel-ok,.cel-pendiente,.cel-atencion,.cel-naranja){background-image:linear-gradient(var(--ui-sel-tint),var(--ui-sel-tint)) !important}
+body.ent-carga .tbl-hoja td.rg-t{--rt:inset 0 1.5px 0 var(--ui-accent)}
+body.ent-carga .tbl-hoja td.rg-b{--rb:inset 0 -1.5px 0 var(--ui-accent)}
+body.ent-carga .tbl-hoja td.rg-l{--rl:inset 1.5px 0 0 var(--ui-accent)}
+body.ent-carga .tbl-hoja td.rg-r{--rr:inset -1.5px 0 0 var(--ui-accent)}
+/* Filas marcadas (número de fila): banda azul tenue; el número en azul lleno */
+body.ent-carga .tbl-hoja tbody tr.marcado td:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja){background-color:#F3F6FF}
+body.ent-carga .tbl-hoja tbody tr.fila-sel td{box-shadow:inset 0 1px 0 var(--ui-accent-line),inset 0 -1px 0 var(--ui-accent-line);border-bottom-color:var(--ui-border-subtle)}
+body.ent-carga .tbl-hoja tbody tr.fila-sel td:not([data-bg]):not(.cel-ok):not(.cel-pendiente):not(.cel-atencion):not(.cel-naranja):not(.pend-cel){background-image:linear-gradient(var(--ui-sel-tint),var(--ui-sel-tint))}
+body.ent-carga .tbl-hoja tbody tr.fila-sel td.nrofila{background:var(--ui-accent) !important;color:#fff;font-weight:500}
+body.ent-carga .tbl-hoja td.nrofila:hover{background-color:var(--ui-accent-soft);color:var(--ui-accent);cursor:pointer}
+/* Referencias técnicas en Plex Mono, un punto más chicas */
+body.ent-carga .tbl-hoja td[data-c="contract"],body.ent-carga .tbl-hoja td[data-c="bl"],body.ent-carga .tbl-hoja td[data-c="booking"],body.ent-carga .tbl-hoja td[data-c="invoice"],
+body.ent-carga .tbl-hoja td[data-c="containers"],body.ent-carga .tbl-hoja td[data-c="guia"],body.ent-carga .tbl-hoja td[data-c="lots"]{font-size:12px;color:#263041}
+body.ent-carga .tbl-hoja td[data-c="tns"],body.ent-carga .tbl-hoja td[data-c="price"],body.ent-carga .tbl-hoja td[data-c="total"],body.ent-carga .tbl-hoja td[data-c="commission"]{text-align:right}
+body.ent-carga .tbl-hoja input[type=checkbox]{width:15px;height:15px;accent-color:var(--ui-accent)}
+body.ent-carga .ayuda-hoja{margin-top:10px;font-size:12px;color:var(--ui-text-3)}
+
+/* Menú de columna (embudo) y de configuración: mismo lenguaje que el clic derecho */
+body.ent-carga .menu-col,body.ent-carga .menu-cfg{border:1px solid var(--ui-border);border-radius:var(--ui-r-menu);box-shadow:var(--ui-shadow-menu)}
+
+/* Tarjetas y Por exportador: solo el borde y el radio nuevos (su contenido no cambia) */
+body.ent-carga .emb,body.ent-carga .exp-card,body.ent-carga .leyenda-exp{border-color:var(--ui-border);border-radius:var(--ui-r-box)}
+body.ent-carga .emb:hover{border-color:var(--ui-border-strong)}
+}
 </style>
 </head>
 <body>
@@ -7653,6 +7929,8 @@ function contratoLec(s) {
 }
 function loteLec(s) { return String(s == null ? '' : s).trim().replace(/\.0$/, '').toUpperCase().replace(/^LOTE\s*/, '').replace(/[^A-Z0-9]/g, ''); }
 
+// Columna P de LECTOR_DOCUMENTOS: «borrador» o «final» marcado a mano desde la app (el lector solo agrega filas A-O).
+function normEstadoMano(v) { var k = clave(v); return k === 'borrador' ? 'borrador' : k === 'final' ? 'final' : ''; }
 async function cargarLector() {
   var L = { cargado: true, instalado: false, docs: [], carpetas: [], req: {}, estado: null, atados: {}, error: null };
   try {
@@ -7664,7 +7942,7 @@ async function cargarLector() {
       return api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + hay[clave(t)] + "'!" + r))
         .then(function (x) { return x.values || []; });
     };
-    var res = await Promise.all([leer(HOJA_LEC_DOCS, 'A2:O'), leer(HOJA_LEC_CARP, 'A2:J'), leer(HOJA_LEC_EST, 'A2:K2'),
+    var res = await Promise.all([leer(HOJA_LEC_DOCS, 'A2:P'), leer(HOJA_LEC_CARP, 'A2:J'), leer(HOJA_LEC_EST, 'A2:K2'),
                                  leer(HOJA_DOCS_CTR, 'A2:F'), leer(HOJA_LEC_ATA, 'A2:F')]);
     L.instalado = !!res[0];
     (res[0] || []).forEach(function (f, i) {
@@ -7673,7 +7951,7 @@ async function cargarLector() {
       L.docs.push({ fila: i + 2, id: String(f[0]), tipoLector: String(f[5] || '').trim() || 'otro', correccion: corr,
         tipo: corr || String(f[5] || '').trim() || 'otro', estado: String(f[6] || '').trim(), numero: String(f[7] || '').trim(),
         archivo: String(f[8] || ''), carpeta: String(f[9] || ''), via: String(f[10] || ''), detalle: String(f[11] || ''),
-        link: String(f[12] || '') });
+        link: String(f[12] || ''), estadoMano: normEstadoMano(f[15]) });
     });
     (res[1] || []).forEach(function (f) {
       if (!f[0] || /^\(/.test(String(f[0]))) return;
@@ -7717,11 +7995,51 @@ function docsDeCarpetas(cs) {
   var L = S.lector;
   if (!L || !cs.length) return [];
   return L.docs.filter(function (d) {
-    return cs.some(function (c) { return d.carpeta === c.ruta || d.carpeta.indexOf(c.ruta + ' \\ ') === 0; });
+    return cs.some(function (c) {
+      if (d.carpeta === c.ruta) { d.sub = ''; return true; }
+      if (d.carpeta.indexOf(c.ruta + ' \\ ') === 0) { d.sub = d.carpeta.slice(c.ruta.length + 3); return true; }
+      return false;
+    });
+  });
+}
+// ¿Borrador o final? Primero lo que anotó el lector (por el nombre o la IA: «borrador» / «firmado»). Si no anotó nada,
+// la app mira el nombre del archivo y las SUBCARPETAS dentro de la carpeta de la carga («Drafts», «Finales», «Originales»…;
+// no la ruta de arriba, que tiene nombres de clientes). Si dice las dos cosas («final draft») gana borrador.
+// Devuelve 'borrador' | 'final' | '' (sin marca: no se sabe).
+var RE_DOC_BORRADOR = /(^|[^a-z])(draft|drafts|borrador|borradores|rascunho|rascunhos|preliminar|preliminares|provisorio|provisoria|para revisar|a revisar|para aprobar|a aprobar|sin firmar|unsigned|not signed)([^a-z]|$)/;
+var RE_DOC_FINAL = /(^|[^a-z])(final|finales|finals|finais|firmado|firmada|firmados|firmadas|signed|original|originales|originals|assinado|assinada|oficial|definitivo|definitiva|definitivos)([^a-z]|$)/;
+function estadoDoc(d) {
+  if (!d) return '';
+  if (d.estadoMano) return d.estadoMano;
+  if (d.estado === 'borrador') return 'borrador';
+  if (d.estado === 'firmado') return 'final';
+  var t = clave(String(d.archivo || '').replace(/[_.\-]+/g, ' ') + ' | ' + String(d.sub || '').replace(/[_.\-]+/g, ' '));
+  if (RE_DOC_BORRADOR.test(t)) return 'borrador';
+  if (RE_DOC_FINAL.test(t)) return 'final';
+  return '';
+}
+var NOMBRE_ESTADO_DOC = { borrador: 'Borrador', final: 'Final', '': 'Sin marca' };
+// Palabras que distinguen un documento pedido («Certificado especial Alrisha» -> especial, alrisha):
+// sin las genéricas (certificate, of, de…). Se comparan por las primeras 5 letras, así «plastics» y
+// «plásticos» coinciden.
+var PALABRAS_GENERICAS = /^(certificate|certificates|certificado|certificados|certificat|cert|certif|document|documento|documents|documentos|copy|copia|original|issued|the|and|for|with|from|del|las|los|por|para|con|una|uno)$/;
+function palabrasDoc(texto) {
+  return clave(texto).split(/[^a-z0-9]+/).filter(function (w) { return w.length >= 3 && !PALABRAS_GENERICAS.test(w); })
+    .map(function (w) { return w.slice(0, 5); });
+}
+// Archivos cuyo nombre (o lo que anotó el lector) tiene TODAS las palabras del documento pedido.
+function docsPorNombre(texto, docs) {
+  var ps = palabrasDoc(texto);
+  if (!ps.length) return [];
+  return docs.filter(function (d) {
+    if (d.tipo === 'foto') return false;
+    var ws = clave(d.archivo + ' ' + (d.detalle || '')).split(/[^a-z0-9]+/);
+    return ps.every(function (p) { return ws.some(function (w) { return w.indexOf(p) === 0; }); });
   });
 }
 // Lista de lo que pide el contrato con su estado: ok (firmado o sin marca) / borrador (solo hay borradores) / falta.
-// «otro» no se puede cruzar: queda para mirar a mano. La factura de comisión no se busca.
+// Si el lector no lo clasificó con ese tipo (los especiales de un cliente, plásticos, ISF…), se busca por el nombre
+// del archivo. Un «otro» que no aparece por nombre queda para mirar a mano. La factura de comisión no se busca.
 function queFalta(emb, docs) {
   var L = S.lector, req = L && L.req[contratoLec(emb.contract)];
   if (!req) return null;
@@ -7731,11 +8049,111 @@ function queFalta(emb, docs) {
     var k = r.tipo === 'otro' ? 'otro:' + clave(r.texto) : r.tipo;
     if (vistos[k]) { vistos[k].textos.push(r.texto); return; }
     var hay = r.tipo === 'otro' ? [] : docs.filter(function (d) { return d.tipo === r.tipo; });
-    var item = { tipo: r.tipo, textos: [r.texto], docs: hay,
-      estado: r.tipo === 'otro' ? 'mirar' : !hay.length ? 'falta' : hay.some(function (d) { return d.estado !== 'borrador'; }) ? 'ok' : 'borrador' };
+    var porNombre = false;
+    if (!hay.length) { hay = docsPorNombre(r.texto, docs); porNombre = hay.length > 0; }
+    var item = { tipo: r.tipo, textos: [r.texto], docs: hay, porNombre: porNombre,
+      final: hay.some(function (d) { return estadoDoc(d) === 'final'; }),
+      estado: !hay.length ? (r.tipo === 'otro' ? 'mirar' : 'falta') : hay.some(function (d) { return estadoDoc(d) !== 'borrador'; }) ? 'ok' : 'borrador' };
     vistos[k] = item; out.push(item);
   });
   return out;
+}
+// Resumen de documentos de una carga para la celda Docs de la Tabla/Planilla: «tengo/pide» (5/9).
+// null si no hay nada que mostrar (otra pestaña, el lector no corrió o la carga no tiene carpeta atada).
+// «Tengo» = pedidos con al menos un archivo (final, sin marca o borrador); el detalle separa cuáles son solo borrador.
+function resumenDocs(emb) {
+  var L = S.lector;
+  if (!L || !L.instalado || L.error || !emb || clave(emb._tab) !== clave(HOJA_LEC_CARGAS)) return null;
+  var cs = carpetasDeCarga(emb);
+  if (!cs.length) return null;
+  var docs = docsDeCarpetas(cs).filter(function (d) { return d.tipo !== 'descartado'; });
+  var qf = queFalta(emb, docs), resto = docs.filter(function (d) { return d.tipo !== 'foto'; });
+  var R = { cs: cs, docs: docs, resto: resto, qf: qf };
+  if (qf) {
+    R.total = qf.length;
+    R.tengo = qf.filter(function (q) { return q.estado === 'ok' || q.estado === 'borrador'; }).length;
+    R.finales = qf.filter(function (q) { return q.final; }).length;
+    R.borrador = qf.filter(function (q) { return q.estado === 'borrador'; }).length;
+    R.faltan = qf.filter(function (q) { return q.estado === 'falta'; }).length;
+    R.mirar = qf.filter(function (q) { return q.estado === 'mirar'; }).length;
+    R.texto = R.tengo + '/' + R.total;
+    R.titulo = 'Documentos: tiene ' + R.tengo + ' de ' + R.total + ' que pide el contrato' +
+      (R.finales ? ' · ' + R.finales + ' final' + (R.finales === 1 ? '' : 'es') : '') +
+      (R.borrador ? ' · ' + R.borrador + ' solo borrador' : '') + (R.faltan ? ' · faltan ' + R.faltan : '') +
+      (R.mirar ? ' · ' + R.mirar + ' para mirar a mano' : '') + '. Clic derecho: ver el detalle.';
+  } else {
+    R.total = null; R.tengo = resto.length; R.texto = String(resto.length);
+    R.borrador = resto.filter(function (d) { return estadoDoc(d) === 'borrador'; }).length;
+    R.titulo = 'Documentos: ' + resto.length + ' en la carpeta (el contrato no tiene anotado qué pide). Clic derecho: ver el detalle.';
+  }
+  return R;
+}
+function chipDocCelda(R) {
+  if (!R) return '';
+  var cls = 'doc-cnt' + (R.total !== null && R.tengo === R.total ? ' dc-completo' : '') + (R.borrador ? ' dc-bor' : '');
+  return '<span class="' + cls + '" aria-hidden="true">' + esc(R.texto) + '</span>';
+}
+// «Borrador» / «Final» para marcar a mano. Tocar el que ya está marcado lo desmarca (vuelve a lo automático).
+// Los dos botones son a la vez el estado: pintado con borde punteado = lo detectó solo; pintado lleno con ✓ = marcado a mano;
+// los dos grises = sin marca (no se sabe).
+function marcarEstadoDocHtml(d) {
+  var e = estadoDoc(d);
+  return '<span class="dp-marcar" role="group" aria-label="' + esc(d.archivo) + ': ' + NOMBRE_ESTADO_DOC[e] +
+    (d.estadoMano ? ' (a mano)' : e ? ' (detectado solo)' : '') + '">' +
+    ['borrador', 'final'].map(function (v) {
+      var on = d.estadoMano === v, auto = !d.estadoMano && e === v;
+      return '<button type="button" class="dp-m dp-m-' + v + (on ? ' on' : auto ? ' auto' : '') + '" data-act="docestado" data-id="' + esc(d.id) +
+        '" data-v="' + v + '" aria-pressed="' + on + '"' + (S.lecTrabajando ? ' disabled' : '') +
+        ' title="' + (on ? 'Marcado a mano como ' + NOMBRE_ESTADO_DOC[v].toLowerCase() + '. Tocá de nuevo para que lo decida solo.'
+          : auto ? 'Detectado solo como ' + NOMBRE_ESTADO_DOC[v].toLowerCase() + ' (por el nombre o la carpeta). Tocá para confirmarlo a mano.'
+          : 'Marcar como ' + NOMBRE_ESTADO_DOC[v].toLowerCase()) + '">' +
+        NOMBRE_ESTADO_DOC[v] + (on ? ' ✓' : '') + '</button>';
+    }).join('') + '</span>';
+}
+function lineaArchivoDoc(d) {
+  return '<li class="dp-arch" data-estado="' + (estadoDoc(d) || 'sin') + (d.estadoMano ? '✓' : '') + '">' + marcarEstadoDocHtml(d) + '<span class="dp-an">' +
+    (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
+    (d.sub ? ' <span class="dp-sub">en ' + esc(d.sub.split(' \\ ').join(' › ')) + '</span>' : '') + '</span></li>';
+}
+// El detalle que se abre con clic derecho sobre la celda Docs: qué pide el contrato, qué hay y si es borrador o final.
+function docsPopHtml() {
+  var P = S.docsPop;
+  if (!P) return '';
+  var emb = filaPorId(P.id), R = emb && resumenDocs(emb);
+  if (!R) return '';
+  var h = '<div class="com-pop docs-pop" role="dialog" aria-label="Documentos de la carga" style="visibility:hidden">' +
+    '<div class="com-top"><span class="com-campo">Docs ' + esc(R.texto) + '</span>' +
+    '<span class="com-linea">' + esc([emb.contract, emb.importer].filter(Boolean).join(' · ')) + '</span>' +
+    '<button class="com-x" data-act="docscerrar" aria-label="Cerrar">×</button></div><div class="com-cuerpo">';
+  var usados = {};
+  if (R.qf) {
+    h += '<p class="dp-res">' + (R.faltan ? '<b>Faltan ' + R.faltan + '</b>' : 'No falta ninguno') +
+      (R.borrador ? ' · ' + R.borrador + ' solo en borrador' : '') + (R.mirar ? ' · ' + R.mirar + ' para mirar a mano' : '') + '</p>';
+    h += '<ul class="dp-l">' + R.qf.map(function (q) {
+      var est = { ok: q.final ? 'final' : 'está', borrador: 'solo borrador', falta: 'falta', mirar: 'mirar a mano' }[q.estado];
+      q.docs.forEach(function (d) { usados[d.id] = 1; });
+      return '<li class="dp-req lec-' + q.estado + '"><div class="dp-r1"><span class="lec-pt" aria-hidden="true"></span><span class="dp-nom">' +
+        esc(q.tipo === 'otro' ? q.textos[0] : nombreDoc(q.tipo)) + '</span><span class="dp-e">' + est + '</span></div>' +
+        (q.docs.length ? '<ul class="dp-archs">' + q.docs.map(lineaArchivoDoc).join('') + '</ul>' : '') + '</li>';
+    }).join('') + '</ul>';
+  } else {
+    h += '<p class="dp-res">El contrato no tiene anotado qué documentos pide (se anota al generar el Sales Contract desde la app).</p>';
+  }
+  var otros = R.resto.filter(function (d) { return !usados[d.id]; });
+  if (otros.length) {
+    h += '<p class="dp-sub2">' + (R.qf ? 'Otros archivos en la carpeta' : 'En la carpeta') + ' (' + otros.length + ')</p>' +
+      '<ul class="dp-archs dp-otros">' + otros.map(function (d) {
+        return lineaArchivoDoc(d).replace('<span class="dp-an">', '<span class="dp-an"><b>' + esc(nombreDoc(d.tipo)) + '</b> · ');
+      }).join('') + '</ul>';
+  }
+  h += '<div class="dp-pie">' + R.cs.map(function (c) {
+      return '<a href="' + esc(c.link || ('https://drive.google.com/drive/folders/' + c.id)) + '" target="_blank" rel="noopener">' +
+        ico('doc') + 'Abrir la carpeta</a>';
+    }).join('') +
+    '<button type="button" class="peq" data-act="docspanel" data-f="' + esc(emb._id) + '">Ver en el panel</button></div>' +
+    '<p class="dp-nota">Borrador o final sale solo del nombre del archivo y de la subcarpeta donde está (draft, borrador, final, firmado, original…). ' +
+    'Borde punteado = lo detectó solo; ✓ = marcado a mano (tocalo de nuevo para desmarcar); los dos grises = no se sabe.</p>';
+  return h + '</div></div>';
 }
 function refDeCarga(emb) {
   var lotes = String(emb.lots || '').split(/[\/,;\n]|\s+-\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
@@ -7815,7 +8233,8 @@ function bloqueDocsDrive(emb) {
       h += '<p class="lec-sub">Qué pide el contrato · ' + (nf ? '<b>faltan ' + nf + '</b>' : 'no falta ninguno') +
         (nb ? ' · ' + nb + ' solo en borrador' : '') + '</p><ul class="lec-l">' +
         qf.map(function (q) {
-          var txt = { ok: 'está', borrador: 'solo borrador', falta: 'falta', mirar: 'mirar a mano' }[q.estado];
+          var txt = { ok: 'está', borrador: 'solo borrador', falta: 'falta', mirar: 'mirar a mano' }[q.estado] +
+            (q.porNombre ? ' (por el nombre del archivo)' : '');
           return '<li class="lec-' + q.estado + '"><span class="lec-pt" aria-hidden="true"></span><span class="lec-nom">' +
             esc(q.tipo === 'otro' ? q.textos[0] : nombreDoc(q.tipo)) + '</span><span class="lec-est">' + txt + '</span></li>';
         }).join('') + '</ul>';
@@ -7830,7 +8249,7 @@ function bloqueDocsDrive(emb) {
     if (resto.length) {
       h += '<ul class="lec-l lec-docs">' + resto.map(function (d) {
         return '<li><div class="lec-d1"><span class="lec-nom">' + esc(nombreDoc(d.tipo)) + '</span>' +
-          (d.estado ? '<span class="lec-est">' + esc(d.estado) + '</span>' : '') +
+          marcarEstadoDocHtml(d) +
           (d.correccion ? '<span class="lec-mano">corregido</span>' : '') + '</div>' +
           '<div class="lec-d2">' + (d.link ? '<a href="' + esc(d.link) + '" target="_blank" rel="noopener">' + esc(d.archivo) + '</a>' : esc(d.archivo)) +
           (d.numero ? ' · <span style="font-family:var(--mono)">' + esc(d.numero) + '</span>' : '') + '</div>' +
@@ -7865,6 +8284,26 @@ async function escribirLector(rango, valores) {
   });
 }
 function quienSoy() { return S.usuario ? (S.usuario.email || S.usuario.nombre || '') : ''; }
+
+// Marcar a mano borrador / final: columna P de la fila del archivo (buscada por id, como la corrección del tipo).
+// valor '' = desmarcar. Si la columna todavía no tiene título, se lo pone.
+async function lectorMarcarEstado(idDoc, valor) {
+  if (!idDoc || !S.lector) return;
+  S.lecTrabajando = true; pintar();
+  try {
+    var r = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_DOCS + "'!A1:A"));
+    var fila = -1;
+    (r.values || []).forEach(function (f, i) { if (i > 0 && fila < 0 && String(f[0] || '') === idDoc) fila = i + 1; });
+    if (fila < 0) throw new Error('el documento ya no está en ' + HOJA_LEC_DOCS);
+    var t = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + HOJA_LEC_DOCS + "'!P1:P1"));
+    if (!((t.values || [])[0] || [])[0]) await escribirLector("'" + HOJA_LEC_DOCS + "'!P1", [['Borrador/final (a mano)']]);
+    await escribirLector("'" + HOJA_LEC_DOCS + "'!P" + fila, [[valor]]);
+    S.lector.docs.forEach(function (d) { if (d.id === idDoc) d.estadoMano = valor; });
+    toast(valor ? 'Marcado como ' + NOMBRE_ESTADO_DOC[valor].toLowerCase() : 'Desmarcado: lo decide solo por el nombre', 'ok');
+  } catch (e) {
+    toast('No se pudo guardar la marca: ' + (e.message || e), 'error');
+  } finally { S.lecTrabajando = false; pintar(); }
+}
 
 // Corregir el tipo de un documento: se escribe en la columna O de SU fila, que se busca por el id del archivo
 // (nunca por número de fila guardado: el lector agrega filas todo el tiempo).
@@ -9743,10 +10182,12 @@ function comCtxHtml() {
   var emb = filaPorId(C.id);
   if (!emb) return '';
   var n = hilosDeCelda(emb, C.campo).length;
+  var Rd = C.campo === 'docs' ? resumenDocs(emb) : null;
   return '<div class="com-ctx" role="menu" style="left:' + C.x + 'px;top:' + C.y + 'px;visibility:hidden">' +
+    (Rd ? '<button role="menuitem" data-act="comctx-docs">' + ico('doc') + 'Ver documentos<span class="atajo">' + esc(Rd.texto) + '</span></button>' : '') +
     '<button role="menuitem" data-act="comctx-nuevo">' + ico('chat') + 'Comentar<span class="atajo">Ctrl+Alt+M</span></button>' +
-    (n ? '<button role="menuitem" data-act="comctx-ver">Ver comentarios (' + n + ')</button>' : '') +
-    (C.campo ? '<button role="menuitem" data-act="comctx-copiar">Copiar</button>' : '') + '</div>';
+    (n ? '<button role="menuitem" data-act="comctx-ver">' + ico('lupa') + 'Ver comentarios (' + n + ')</button>' : '') +
+    (C.campo ? '<button role="menuitem" data-act="comctx-copiar">' + ico('copiar') + 'Copiar<span class="atajo">Ctrl+C</span></button>' : '') + '</div>';
 }
 
 // Los comentarios de una carga, en su panel de detalle: todos los hilos, cada uno con su celda.
@@ -9783,6 +10224,7 @@ function bloqueComentarios(emb) {
 /* --- Comentarios: abrir, cerrar, enviar ------------------------------------ */
 
 function abrirComentarios(tipo, id, campo, nuevo) {
+  S.docsPop = null;
   S.comPop = { tipo: tipo, id: id, campo: campo || '', nuevo: !!nuevo };
   S.comUI = {}; S.comCtx = null;
   var d = destinoDePop(S.comPop);
@@ -9791,8 +10233,8 @@ function abrirComentarios(tipo, id, campo, nuevo) {
   pintar();
 }
 function cerrarComentarios() {
-  if (!S.comPop && !S.comCtx) return;
-  S.comPop = null; S.comCtx = null; S.comUI = {}; S.comVerRes = false;
+  if (!S.comPop && !S.comCtx && !S.docsPop) return;
+  S.comPop = null; S.comCtx = null; S.docsPop = null; S.comUI = {}; S.comVerRes = false;
   pintar();
 }
 
@@ -9857,6 +10299,21 @@ function acomodarFlotantes() {
       pop.style.left = Math.round(x) + 'px'; pop.style.top = Math.round(Math.max(m, y)) + 'px';
     }
     pop.style.visibility = 'visible';
+  }
+  var dp = document.querySelector('.docs-pop');
+  if (dp && S.docsPop) {
+    if (ancho <= 900) { dp.style.left = ''; dp.style.top = ''; }
+    else {
+      var ad = anclaDePop({ id: S.docsPop.id, campo: 'docs' }), rd = ad ? ad.getBoundingClientRect() : null;
+      var dw = dp.offsetWidth, dh = dp.offsetHeight, dx, dy;
+      if (rd) {
+        dx = rd.right + 8; if (dx + dw > ancho - m) dx = rd.left - dw - 8;
+        if (dx < m) dx = Math.max(m, Math.min(ancho - dw - m, rd.left));
+        dy = rd.top - 6; if (dy + dh > alto - m) dy = alto - dh - m;
+      } else { dx = (ancho - dw) / 2; dy = alto / 4; }
+      dp.style.left = Math.round(dx) + 'px'; dp.style.top = Math.round(Math.max(m, dy)) + 'px';
+    }
+    dp.style.visibility = 'visible';
   }
   var ctx = document.querySelector('.com-ctx');
   if (ctx && S.comCtx) {
@@ -10681,6 +11138,7 @@ var ICONOS = {
   embudo: 'M2 3h12l-4.6 5.4V13l-2.8-1.4V8.4z',
   agrandar: 'M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4',
   chat:     'M2.5 3h11v7.5h-6.2L4.5 13v-2.5H2.5zM5 6h6M5 8h3.5',
+  copiar:   'M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3',
   achicar:  'M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4',
   candado:  'M4.5 7V5a3.5 3.5 0 0 1 7 0v2M3.5 7h9v7h-9z',
   enlace:   'M6.6 9.4l2.8-2.8M5.2 7.8L3.9 9.1a2.2 2.2 0 0 0 3.1 3.1L8.3 11M10.8 8.2l1.3-1.3A2.2 2.2 0 0 0 9 3.8L7.7 5.1',
@@ -11094,7 +11552,7 @@ function setVerFact(v) {
   var n = S.slotsVista[v ? 'fact' : 'emb'];
   S.fCol = n ? n.fCol : {}; S.ordenCol = n ? n.ordenCol : null; S.busca = n ? n.busca : '';
   S.filasSel = {}; S.filasSelAncla = null; S.soloSel = false; S.celdaAct = null;
-  S.menuCol = null; S.menuPintar = false; S.comPop = null; S.comCtx = null; S.panelFiltros = false;
+  S.menuCol = null; S.menuPintar = false; S.comPop = null; S.comCtx = null; S.docsPop = null; S.panelFiltros = false;
   S.verFact = v;
   if (v) { S.irAlFinal = true; S.topeFactT = 150; }
 }
@@ -11149,7 +11607,7 @@ function vistaApp() {
       (S.vista === 'carga' && !S.verFact ? bannerColumnasPagoHtml() : '') + segmentado + cuerpo + diagnostico() +
     '</main></div>' + tabBarInferior() + panel + barraAdvice(todosEvs) +
     ((S.modo === 'planilla' || S.modo === 'tabla') && S.vista === 'carga' ? menuColumna() : '') +
-    modalMoverCtr() + modalLoteFact() + modalLoteDev() + modalElim() + modalElimCtr() + modalPagoHtml() + pendFlotaHtml() + avisoVersionHtml() + busquedaHtml() + comPopHtml() + comCtxHtml();
+    modalMoverCtr() + modalLoteFact() + modalLoteDev() + modalElim() + modalElimCtr() + modalPagoHtml() + pendFlotaHtml() + avisoVersionHtml() + busquedaHtml() + comPopHtml() + docsPopHtml() + comCtxHtml();
 }
 
 // Marítimo y terrestre separados, pero con la opción de ver todo junto. Es lo
@@ -17439,8 +17897,9 @@ function celdaPlanillaBase(emb, src, c) {
     if (src.noAplica[c]) return '<td class="na"></td>';
     var est = valorVista(emb, c) || 'vacio';
     var txt = valorVista(emb, c + '_nota') || '';
-    return '<td class="cel-' + est + '" title="' + esc(etiqueta(c, est)) +
-      (txt ? ' — ' + esc(txt) : '') + '">' + esc(txt) + '</td>';
+    var Rd = c === 'docs' ? resumenDocs(emb) : null;
+    return '<td class="cel-' + est + (Rd ? ' con-doccnt' : '') + '" title="' + esc(etiqueta(c, est)) +
+      (txt ? ' — ' + esc(txt) : '') + (Rd ? ' · ' + esc(Rd.titulo) : '') + '">' + chipDocCelda(Rd) + esc(txt) + '</td>';
   }
   var v = valorVista(emb, c);
   var cls = (c === 'tns' || c === 'price' || c === 'total' || c === 'commission')
@@ -17955,6 +18414,8 @@ function pintar() {
     if (esCash) document.body.classList.add('ent-cash'); else document.body.classList.remove('ent-cash');
     if (esControl) document.body.classList.add('ent-control'); else document.body.classList.remove('ent-control');
     if (esCtr) document.body.classList.add('ent-ctr'); else document.body.classList.remove('ent-ctr');
+    // Fase 07: el refinamiento de Cargas (encabezado en tres niveles, planilla como data grid). «A facturar» todavía no.
+    if (esCargas && !S.verFact) document.body.classList.add('ent-carga'); else document.body.classList.remove('ent-carga');
   }
   S.animarPanel = false;   // la entrada se anima una sola vez
   acomodarMenuCol();
@@ -18529,7 +18990,7 @@ document.addEventListener('contextmenu', function (ev) {
   ev.preventDefault();
   var tr = (td || nro).closest('tr');
   if (td) marcarCeldaActiva(td);
-  S.comPop = null; S.comUI = {};
+  S.comPop = null; S.docsPop = null; S.comUI = {};
   S.comCtx = { x: ev.clientX, y: ev.clientY, id: tr.getAttribute('data-f'), campo: td ? td.getAttribute('data-c') : '' };
   pintar();
 });
@@ -18542,7 +19003,7 @@ document.addEventListener('keydown', function (ev) {
     ev.preventDefault();
     return abrirComentarios('celda', S.celdaAct.id, S.celdaAct.c === '_etapa' ? '' : S.celdaAct.c, true);
   }
-  if (ev.key === 'Escape' && (S.comPop || S.comCtx)) {
+  if (ev.key === 'Escape' && (S.comPop || S.comCtx || S.docsPop)) {
     ev.preventDefault(); ev.stopPropagation();
     if (S.comUI && S.comUI.editando) { delete S.comBorr['e|' + S.comUI.editando]; S.comUI = {}; return pintar(); }
     return cerrarComentarios();
@@ -18625,8 +19086,8 @@ document.addEventListener('click', function (ev) {
   var refClic = tdClic ? { f: tdClic.closest('tr').getAttribute('data-f'), c: tdClic.getAttribute('data-c') } : null;
   if (S.editCel && !ev.target.closest('.edit-cel, .sem-ed')) cerrarEdicionCelda(true);
   // Ventanita de comentarios o menú de clic derecho: un clic afuera los cierra.
-  if ((S.comPop || S.comCtx) && !ev.target.closest('.com-pop, .com-ctx, [data-act^="com"], .tbl-hoja td, .tbl-hoja td.nrofila')) {
-    S.comPop = null; S.comCtx = null; S.comUI = {};
+  if ((S.comPop || S.comCtx || S.docsPop) && !ev.target.closest('.com-pop, .com-ctx, [data-act^="com"], [data-act^="docs"], .tbl-hoja td, .tbl-hoja td.nrofila')) {
+    S.comPop = null; S.comCtx = null; S.docsPop = null; S.comUI = {};
     pintar();
   }
   if (ev.target.closest('td.editando')) return;
@@ -18873,6 +19334,24 @@ document.addEventListener('click', function (ev) {
     var C0 = S.comCtx; if (!C0) return;
     return abrirComentarios('celda', C0.id, C0.campo === '_etapa' ? '' : C0.campo, act === 'comctx-nuevo');
   }
+  if (act === 'comctx-docs') {
+    var C2 = S.comCtx; S.comCtx = null; S.comPop = null;
+    if (C2) S.docsPop = { id: C2.id };
+    return pintar();
+  }
+  if (act === 'docscerrar') { S.docsPop = null; return pintar(); }
+  if (act === 'docestado') {
+    var idE = el.getAttribute('data-id'), vE = el.getAttribute('data-v');
+    var dE = S.lector && S.lector.docs.filter(function (x) { return x.id === idE; })[0];
+    return lectorMarcarEstado(idE, dE && dE.estadoMano === vE ? '' : vE);
+  }
+  if (act === 'docspanel') {
+    S.docsPop = null;
+    var fD = el.getAttribute('data-f');
+    if (fD !== S.sel) { S.animarPanel = true; S.adviceTo = null; S.adviceFilas = {}; S.adviceMsg = null; }
+    S.sel = fD;
+    return pintar();
+  }
   if (act === 'comctx-copiar') {
     var C1 = S.comCtx; S.comCtx = null;
     var tdC = (function () {
@@ -18880,7 +19359,11 @@ document.addEventListener('click', function (ev) {
       for (var i = 0; i < trs.length; i++) if (trs[i].getAttribute('data-f') === C1.id) return trs[i].querySelector('td[data-c="' + C1.campo + '"]');
       return null;
     })();
-    if (tdC && navigator.clipboard) navigator.clipboard.writeText(tdC.innerText.replace(/\s+/g, ' ').trim());
+    if (tdC && navigator.clipboard) {
+      var tdCopia = tdC.cloneNode(true);
+      Array.prototype.forEach.call(tdCopia.querySelectorAll('.doc-cnt'), function (n) { n.remove(); });
+      navigator.clipboard.writeText((tdCopia.innerText || tdCopia.textContent).replace(/\s+/g, ' ').trim());
+    }
     return pintar();
   }
   if (act === 'modo') {
@@ -20091,7 +20574,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.04-aq';
+var APP_VERSION = '2026.12.04-au';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
