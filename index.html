@@ -7272,6 +7272,7 @@ function abrirGenerador(nombre) {
     if (!S.gen.incoterm) { S.gen.incoterm = 'FCA TICINO'; S.gen.incCod = 'FCA'; S.gen.incLug = 'TICINO'; }
   }
   ajustarSeguroGen();
+  ajustarDocsRequeridosGen(true);
   var activo = document.activeElement;
   S.gen.volverA = activo && activo.getAttribute && activo.getAttribute('data-act')
     ? { act: activo.getAttribute('data-act'), k: activo.getAttribute('data-k') } : null;
@@ -7551,6 +7552,10 @@ var REGLAS_DOC_REQ = [
   ['certificado_peso', /\b(weight|peso)\b/],
   ['limpieza_contenedor', /\b(cleanliness|cleaning|limpieza)\b/],
   ['fumigacion', /\bfumiga\w*/],
+  ['gas_free', /\bgas ?free\b/],
+  ['certificado_sanitario', /\b(health|sanitar\w*)\b/],
+  ['plasticos', /\b(plastic\w*|plastico\w*)\b/],
+  ['isf', /\b(isf|importer security filing)\b/],
   ['certificado_calidad', /\b(quality|calidad|analysis|analisis|coa)\b/],
   ['certificado_origen', /\b(certificate of origin|origin|origen|eur\W?1|form a)\b/]
 ];
@@ -7633,12 +7638,12 @@ var NOMBRE_DOC = {
   alergenos: 'Alérgenos', no_irradiado: 'No irradiado', certificado_produccion: 'Certificado de producción',
   certificado_seguro: 'Seguro', aviso_carga: 'Aviso de carga', informe_inspeccion: 'Informe de inspección', crt: 'CRT',
   declaracion: 'Declaración', etiqueta: 'Etiqueta', reclamo: 'Reclamo', foto: 'Foto', juego_documentos: 'Juego de documentos',
-  factura_comision: 'Factura de comisión', otro: 'Otro'
+  factura_comision: 'Factura de comisión', plasticos: 'Certificado de plásticos', isf: 'ISF', otro: 'Otro'
 };
 // Lo que se puede elegir al corregir (sin «factura de comisión»: la maneja la contadora por otro lado).
 var TIPOS_CORREGIR = ['contrato', 'proforma', 'factura_comercial', 'nota_debito', 'nota_credito', 'bl', 'packing_list', 'certificado_origen',
   'fitosanitario', 'fumigacion', 'certificado_peso', 'aflatoxinas', 'certificado_calidad', 'limpieza_contenedor', 'no_gmo',
-  'ausencia_pesticidas', 'gas_free', 'certificado_sanitario', 'alergenos', 'no_irradiado', 'certificado_produccion',
+  'ausencia_pesticidas', 'gas_free', 'certificado_sanitario', 'plasticos', 'isf', 'alergenos', 'no_irradiado', 'certificado_produccion',
   'certificado_seguro', 'aviso_carga', 'informe_inspeccion', 'crt', 'declaracion', 'etiqueta', 'reclamo', 'foto', 'juego_documentos', 'otro'];
 function nombreDoc(t) { return NOMBRE_DOC[t] || (t ? String(t).replace(/_/g, ' ') : 'Sin tipo'); }
 // «LT091-2026 - G1», «lt 091 - 2026» -> «LT091-2026». Lo que no tiene forma de contrato se compara tal cual.
@@ -8155,6 +8160,8 @@ function panelGenerador() {
       '<span class="cbx">' + ico('check') + '</span>' +
       '<span class="nom" title="' + esc(d.t) + '">' + esc(d.t) + '</span>' +
       (d.auto === 'seguro' ? '<span class="pill nar gen-auto" title="Se agregó solo porque el incoterm incluye seguro">por ' + esc(G.incCod) + '</span>' : '') +
+      (d.req ? '<span class="pill nar gen-auto gen-req" title="' + esc('Lo pide la pestaña «Documentos requeridos» de la Planilla Comercial' +
+        (d.reqNota ? ': ' + d.reqNota : '')) + '">por ' + esc(d.req) + '</span>' : '') +
       '</label>';
   };
   var grupo = function (filtro) {
@@ -8168,7 +8175,12 @@ function panelGenerador() {
   var pasoDocs =
     '<div class="gen-docsbox">' +
       '<div class="gen-docscab"><div><h3 class="gt" style="margin:0">Documentos requeridos</h3>' +
-        '<p class="ayuda gen-docacc-n" style="margin:2px 0 0">Los estándar ya vienen tildados. Tildá los opcionales que pida esta carga o agregá otros.</p></div>' +
+        '<p class="ayuda gen-docacc-n" style="margin:2px 0 0">Los estándar ya vienen tildados. Tildá los opcionales que pida esta carga o agregá otros.</p>' +
+        (G.docs.some(function (d) { return d.req; })
+          ? '<p class="ayuda gen-reqnota" style="margin:2px 0 0">Los marcados «por …» los pide el país o el cliente del buyer (pestaña «Documentos requeridos» de la Planilla Comercial). Podés destildarlos.</p>' : '') +
+        (G.reqSinPais
+          ? '<p class="ayuda gen-reqaviso" role="note" style="margin:2px 0 0">No encuentro el país de <b>' + esc(G.buyer.nombre) + '</b> en la Planilla Comercial: revisá a mano los documentos que pide su país.</p>' : '') +
+      '</div>' +
         '<div class="gen-docacc"><button data-act="gendocstodos" data-v="1">Marcar todos</button>' +
           '<button data-act="gendocstodos" data-v="0">Desmarcar todos</button>' +
           '<span class="ayuda">' + nSel + ' de ' + G.docs.length + ' marcados</span></div></div>' +
@@ -8506,6 +8518,7 @@ function codigoPais(v) {
    datos. Se lee con el mismo permiso: alcanza con que tu cuenta tenga acceso.
    Las empresas se atan por nombre, que es el mismo en las dos planillas. */
 async function cargarPaisesEmpresas() {
+  S.docsReq = null;
   S.paises = new Map();
   S.mailsDoc = new Map();
   S.mailsRaros = [];
@@ -8707,6 +8720,7 @@ async function cargarPaisesEmpresas() {
 
     await leer(hCli, S.sinPais.clientes, 'clientes');
     await leer(hProv, S.sinPais.proveedores, 'proveedores');
+    await leerDocsRequeridos(hojas);
 
     S.diagPaises = {
       planilla: (meta.properties && meta.properties.title) || '',
@@ -8723,6 +8737,90 @@ async function cargarPaisesEmpresas() {
     }
     S.diagPaises = { error: msg };
   }
+}
+
+/* «Documentos requeridos» (pestaña de la Planilla Comercial, la arma el usuario):
+   País | Cliente | Documento | Nota. Cada fila dice que todos los compradores de ese
+   país (o ese cliente en particular) piden ese documento. Al generar el Sales Contract
+   esos documentos vienen tildados. Las columnas se buscan por el encabezado, no por letra. */
+var HOJA_DOCS_REQ = 'Documentos requeridos';
+function leerDocsRequeridos(hojas) {
+  var hoja = (hojas || []).filter(function (n) { return clave(n) === clave(HOJA_DOCS_REQ); })[0];
+  if (!hoja) { S.docsReq = null; return Promise.resolve(); }
+  return api(BASE + S.cfg.paisSheetId + '/values/' + encodeURIComponent("'" + hoja.replace(/'/g, "''") + "'"))
+    .then(function (r) {
+      var filas = r.values || [];
+      var enc = (filas[0] || []).map(clave);
+      var col = function (pruebas) {
+        for (var i = 0; i < enc.length; i++) {
+          for (var j = 0; j < pruebas.length; j++) if (enc[i].indexOf(pruebas[j]) === 0) return i;
+        }
+        return -1;
+      };
+      var cP = col(['pais', 'country']), cC = col(['cliente', 'client', 'empresa']),
+          cD = col(['documento', 'document']), cN = col(['nota', 'note', 'observ']);
+      var v = function (f, c) { return c < 0 ? '' : String(f[c] == null ? '' : f[c]).trim(); };
+      var out = [];
+      filas.slice(1).forEach(function (f) {
+        var doc = v(f, cD);
+        if (!doc) return;
+        var pais = v(f, cP), cli = v(f, cC);
+        if (!pais && !cli) return;
+        out.push({ pais: pais, cod: pais ? codigoPais(pais) : null, cliente: cli, doc: doc, nota: v(f, cN) });
+      });
+      S.docsReq = { hoja: hoja, filas: out };
+    })
+    .catch(function () { S.docsReq = { hoja: hoja, filas: [], error: true }; });
+}
+// Qué documentos pide un comprador según la pestaña: por su país y por su nombre.
+// Devuelve [{t, por, nota}] sin repetidos (si el país y el cliente piden lo mismo, sale una vez).
+function docsRequeridosPara(nombre) {
+  if (!S.docsReq || !S.docsReq.filas.length || !nombre) return [];
+  var cod = paisDeEmpresa(nombre), k = clave(nombre), out = [], vistos = {};
+  // El país tal cual está escrito en la base: sirve aunque la app no conozca ese nombre
+  // (si en las dos planillas dice «Lithuania», coincide igual).
+  var fi = fichaDB(nombre), txt = clave(fi && fi.pais);
+  S.docsReq.filas.forEach(function (f) {
+    var por = '';
+    if (f.cliente) { if (clave(f.cliente) === k) por = f.cliente; }
+    else if ((f.cod && f.cod === cod) || (txt && clave(f.pais) === txt)) por = f.cod || f.pais;
+    if (!por) return;
+    var kd = clave(f.doc);
+    if (vistos[kd]) { if (vistos[kd].por.indexOf(por) < 0) vistos[kd].por += ' · ' + por; return; }
+    vistos[kd] = { t: f.doc, por: por, nota: f.nota };
+    out.push(vistos[kd]);
+  });
+  return out;
+}
+// Aplica la pestaña a la lista del generador. Se vuelve a correr si cambia el buyer:
+// lo que se había tildado o agregado por el buyer anterior se saca.
+function ajustarDocsRequeridosGen(forzar) {
+  var G = S.gen; if (!G || !G.docs) return;
+  var nombre = (G.buyer && G.buyer.nombre) || '';
+  if (!forzar && G.reqDe === clave(nombre)) return;
+  G.reqDe = clave(nombre);
+  G.docs = G.docs.filter(function (d) { return d.auto !== 'requerido'; });
+  G.docs.forEach(function (d) {
+    if (d.req && d.reqPrendio) d.on = false;
+    delete d.req; delete d.reqPrendio; delete d.reqNota;
+  });
+  var pide = docsRequeridosPara(nombre);
+  // Los que no están en la lista van al final de los estándar (antes de los opcionales).
+  var pos = 0;
+  G.docs.forEach(function (d, i) { if (!d.opc && !d.custom) pos = i + 1; });
+  pide.forEach(function (r) {
+    var ya = G.docs.filter(function (d) { return clave(d.t) === clave(r.t); })[0];
+    if (ya) {
+      if (!ya.on) { ya.on = true; ya.reqPrendio = true; }
+      ya.req = r.por; ya.reqNota = r.nota;
+      return;
+    }
+    G.docs.splice(pos++, 0, { t: r.t, on: true, auto: 'requerido', req: r.por, reqNota: r.nota });
+  });
+  // Aviso: hay reglas por país pero el buyer no tiene país en la base.
+  var fiB = fichaDB(nombre);
+  G.reqSinPais = !!(nombre && S.docsReq && S.docsReq.filas.some(function (f) { return !f.cliente && f.pais; }) &&
+    !paisDeEmpresa(nombre) && !(fiB && fiB.pais));
 }
 
 // El país sale de la base. Sin dato, no hay bandera.
@@ -19175,6 +19273,8 @@ document.addEventListener('click', function (ev) {
   if (act === 'genpaso') {
     ev.preventDefault();
     S.gen.paso = el.getAttribute('data-v') === '2' ? 2 : 1;
+    // El buyer pudo escribirse a mano: al llegar a los documentos se revisa qué pide.
+    if (S.gen.paso === 2) ajustarDocsRequeridosGen();
     S.combo = null;
     return pintar();
   }
@@ -19286,6 +19386,7 @@ document.addEventListener('click', function (ev) {
       // Elegida una empresa, se traen sus datos de la base.
       var m = par[1].match(/^(buyer|seller|shipper|cons|notif)\.nombre$/);
       if (m) S.gen[m[1]] = datosEmpresa(valor);
+      if (m && m[1] === 'buyer') ajustarDocsRequeridosGen();
     }
     else if (par[0] === 'emb' && S.altaEmb) {
       S.altaEmb[par[1]] = valor;
@@ -19990,7 +20091,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.03-ap';
+var APP_VERSION = '2026.12.04-aq';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
