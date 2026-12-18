@@ -6749,6 +6749,36 @@ function eliminarContrato() { return conCandado(eliminarContrato_, arguments); }
 function eliminarCargas() { return conCandado(eliminarCargas_, arguments); }
 function devolverLote() { return conCandado(devolverLote_, arguments); }
 function pasarLoteAFacturar() { return conCandado(pasarLoteAFacturar_, arguments); }
+/* Fórmulas al mudar una carga (pedido del 18/12/2026: «si estaba con fórmula que se pase así»).
+   Antes se pasaba solo el RESULTADO: la comisión «=H5*0.02» llegaba a «A facturar» como 668,19 fijo y no se actualizaba más.
+   Ahora cada referencia a la MISMA fila (H5, $C5) se lleva a la columna equivalente de la otra pestaña y a la fila nueva.
+   Si la fórmula apunta a otra fila de la misma pestaña, a una columna entera o a otra pestaña con fila relativa, no se
+   puede llevar con seguridad: se pasa el valor, como antes. Las referencias a otra pestaña con fila fija
+   ('Contratos Abiertos'!$B$2:$H$500) se dejan igual. */
+var RE_REF_FORMULA = /("(?:[^"]|"")*")|((?:'(?:[^']|'')*'|[A-Za-z_][A-Za-z0-9_.]*)!\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)|([A-Za-z_][A-Za-z0-9_.]*\()|(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(!])/g;
+function numDeCol(letras) {
+  var n = 0;
+  for (var i = 0; i < letras.length; i++) n = n * 26 + (letras.charCodeAt(i) - 64);
+  return n - 1;
+}
+function traducirFormula(f, filaO, filaD, colD) {
+  var ok = true;
+  var sinTextos = String(f).replace(/"(?:[^"]|"")*"/g, '""');
+  if (/\$?[A-Z]{1,3}:\$?[A-Z]{1,3}(?![A-Za-z0-9$(])/.test(sinTextos)) return null;   // columna entera (C:C): no se sabe qué sería en la otra pestaña
+  var out = String(f).replace(RE_REF_FORMULA, function (m, str, otra, fn, dc, col, dr, fil) {
+    if (str || fn) return m;
+    if (otra) {
+      var refs = otra.slice(otra.lastIndexOf('!') + 1).match(/\$?[A-Z]{1,3}\$?\d+/g) || [];
+      if (!refs.every(function (r) { return /\$\d/.test(r); })) ok = false;
+      return m;
+    }
+    if (dr === '$' || +fil !== filaO) { ok = false; return m; }
+    var iD = colD(numDeCol(col));
+    if (iD === undefined) { ok = false; return m; }
+    return dc + letraCol(iD) + filaD;
+  });
+  return ok ? out : null;
+}
 async function moverFila(origen, destinoTab, ctx) {
   var hd = (ctx && ctx.hd) || await leerHoja(S.cfg.sheetId, destinoTab);
   if (ctx) ctx.hd = hd;
@@ -6766,6 +6796,37 @@ async function moverFila(origen, destinoTab, ctx) {
     return { sheetId: hd.sheetId, startRowIndex: fila - 1, endRowIndex: fila,
              startColumnIndex: col, endColumnIndex: col + 1 };
   };
+
+  // Las fórmulas de la fila de origen (la lectura normal trae solo resultados). Si algo falla o la fila no es la misma
+  // carga, se sigue sin fórmulas: se pasan los valores, como antes.
+  var formO = [];
+  if (origen.fila) {
+    try {
+      var rf = await api(BASE + S.cfg.sheetId + '/values/' + encodeURIComponent("'" + origen.tab.replace(/'/g, "''") + "'!A" +
+        origen.fila + ':' + letraCol(MAX_COLS - 1) + origen.fila) + '?valueRenderOption=FORMULA');
+      formO = (rf && rf.values && rf.values[0]) || [];
+      var iCt = origen.mapa.contract;
+      if (iCt !== undefined && clave(formO[iCt]) !== clave(origen.celdas[iCt])) formO = [];
+    } catch (eF) { formO = []; }
+  }
+  // De columna de origen a columna de destino: por campo conocido y, si no, por el mismo encabezado.
+  var colD = function (iO) {
+    var ks = Object.keys(origen.mapa);
+    for (var q = 0; q < ks.length; q++) if (origen.mapa[ks[q]] === iO && mapaD[ks[q]] !== undefined) return mapaD[ks[q]];
+    var hO = origen.encabezados && origen.encabezados[iO];
+    if (!hO || !clave(hO)) return undefined;
+    for (var j = 0; j < (hd.encabezados || []).length; j++) if (clave(hd.encabezados[j]) === clave(hO)) return j;
+    return undefined;
+  };
+  // Contrato, cliente, BL y toneladas van siempre como valor: con ellos se comprueba que la carga llegó bien.
+  var SOLO_VALOR = { contract: 1, importer: 1, bl: 1, tns: 1 };
+  var formulaPara = function (iO, campo) {
+    if (campo && SOLO_VALOR[campo]) return null;
+    var fO = formO[iO];
+    if (typeof fO !== 'string' || fO.charAt(0) !== '=') return null;
+    return traducirFormula(fO, origen.fila, fila, colD);
+  };
+  var escritas = {};
   var reqs = insertada ? [{
     insertDimension: {
       range: { sheetId: hd.sheetId, dimension: 'ROWS', startIndex: fila - 1, endIndex: fila },
@@ -6788,13 +6849,17 @@ async function moverFila(origen, destinoTab, ctx) {
     var iO = origen.mapa[campo], iD = mapaD[campo];
     if (iO === undefined || iD === undefined) return;
 
-    var v = origen.celdas[iO];
-    if (v !== null && v !== undefined && v !== '' && !(v && v.invalida)) {
+    var v = origen.celdas[iO], fT = formulaPara(iO, campo);
+    if (fT) {
+      reqs.push({ updateCells: { range: rangoCelda(iD), rows: [{ values: [{ userEnteredValue: { formulaValue: fT } }] }], fields: 'userEnteredValue' } });
+      escritas[iD] = true;
+    } else if (v !== null && v !== undefined && v !== '' && !(v && v.invalida)) {
       reqs.push({ updateCells: {
         range: rangoCelda(iD),
         rows: [{ values: [{ userEnteredValue: aValorSheets(v) }] }],
         fields: 'userEnteredValue'
       } });
+      escritas[iD] = true;
     }
     // El color, que en Docs, Fotos y T.R. ES el dato. Siempre se escribe (si
     // no tenía, blanco): si no, la fila nueva heredaría el color de la de arriba.
@@ -6815,13 +6880,13 @@ async function moverFila(origen, destinoTab, ctx) {
     Object.keys(origen.mapa).forEach(function (k) { usadasO[origen.mapa[k]] = true; });
     origen.encabezados.forEach(function (hO, iO2) {
       if (!hO || !clave(hO) || usadasO[iO2]) return;
-      var v2 = origen.celdas[iO2];
-      if (v2 === null || v2 === undefined || v2 === '' || (v2 && v2.invalida)) return;
+      var v2 = origen.celdas[iO2], fT2 = formulaPara(iO2, null);
+      if (!fT2 && (v2 === null || v2 === undefined || v2 === '' || (v2 && v2.invalida))) return;
       var iD2 = -1;
       hd.encabezados.forEach(function (hD, j) { if (iD2 < 0 && !usadasD[j] && clave(hD) && clave(hD) === clave(hO)) iD2 = j; });
       if (iD2 < 0) return;
-      usadasD[iD2] = true;
-      reqs.push({ updateCells: { range: rangoCelda(iD2), rows: [{ values: [{ userEnteredValue: aValorSheets(v2) }] }], fields: 'userEnteredValue' } });
+      usadasD[iD2] = true; escritas[iD2] = true;
+      reqs.push({ updateCells: { range: rangoCelda(iD2), rows: [{ values: [{ userEnteredValue: fT2 ? { formulaValue: fT2 } : aValorSheets(v2) }] }], fields: 'userEnteredValue' } });
     });
   }
 
@@ -6833,6 +6898,17 @@ async function moverFila(origen, destinoTab, ctx) {
         '=' + letraCol(mapaD.price) + fila + '*' + letraCol(mapaD.tns) + fila } }] }],
       fields: 'userEnteredValue'
     } });
+  }
+
+  // La comisión vacía se completa con fórmula (pedido del 18/12/2026: muchas cargas llegaban a «A facturar» sin comisión).
+  // Tasa: la misma regla que al cargar un contrato (tasaComision): NEWSAN vendedor 1 % aceite/expeller y 2 % maní; otro vendedor 2 %.
+  if (mapaD.commission !== undefined && !escritas[mapaD.commission]) {
+    var vO = function (c) { var i = origen.mapa[c]; return i === undefined ? '' : origen.celdas[i]; };
+    var tasa = tasaComision(vO('product'), vO('tipo'), vO('exporter'));
+    var baseCom = mapaD.total !== undefined ? letraCol(mapaD.total) + fila
+      : (mapaD.price !== undefined && mapaD.tns !== undefined ? letraCol(mapaD.price) + fila + '*' + letraCol(mapaD.tns) + fila : null);
+    if (baseCom) reqs.push({ updateCells: { range: rangoCelda(mapaD.commission),
+      rows: [{ values: [{ userEnteredValue: { formulaValue: '=' + baseCom + '*' + tasa } }] }], fields: 'userEnteredValue' } });
   }
 
   // Tiempo 1: copiar al destino. El origen todavía no se toca.
@@ -20712,7 +20788,7 @@ function restaurarScrollVista(v) {
 }
 
 // Para saber de un vistazo qué archivo se está usando (si no se actualizó el sitio, se nota).
-var APP_VERSION = '2026.12.14-ax';
+var APP_VERSION = '2026.12.18-ay';
 
 function arrancar() {
   if (window.innerWidth <= 900) S.modo = 'tarjetas';   // la planilla no entra en un celular
